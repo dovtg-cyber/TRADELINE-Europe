@@ -26,9 +26,10 @@ class T(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp()
     def setUp(self):
         Mock.calls = 0; Mock.fail = False
-        os.environ.update({"UPSTREAM_URL": f"http://127.0.0.1:{self.up.server_port}/v1", "ANTHROPIC_API_KEY": "k-test", "LLM_PROVIDER": "groq", "PORT": "0", "DB_PATH": os.path.join(self.tmp, self.id() + ".db"),
+        os.environ.update({"UPSTREAM_URL": f"http://127.0.0.1:{self.up.server_port}/v1", "ANTHROPIC_API_KEY": "k-test", "LLM_PROVIDER": "openai", "PORT": "0", "DB_PATH": os.path.join(self.tmp, self.id() + ".db"),
                            "FREE_LIMIT": "5", "IP_DAILY_LIMIT": "8", "PAID_EMAILS": "paid@x.com", "ALLOWED_ORIGINS": "https://site.example"})
-        os.environ.pop("LLM_API_KEY", None); os.environ.pop("GROQ_API_KEY", None); os.environ.pop("LLM_MODEL", None); os.environ.pop("GEMINI_API_KEY", None); os.environ.pop("GEMINI_MODEL", None)
+        for name in ("LLM_API_KEY", "GROQ_API_KEY", "LLM_MODEL", "GEMINI_API_KEY", "GEMINI_MODEL", "LLM_FREE_URL", "LLM_FREE_KEY", "LLM_BASE_URL"):
+            os.environ.pop(name, None)
         self.srv = server.make_server(host="127.0.0.1"); self.port = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
     def tearDown(self): self.srv.shutdown(); self.srv.server_close()
@@ -63,11 +64,13 @@ class T(unittest.TestCase):
         for name in ("ANTHROPIC_API_KEY", "LLM_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"): os.environ[name] = ""
         self.srv = server.make_server(host="127.0.0.1"); self.port = self.srv.server_address[1]; threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.assertEqual(post(self.port, {"messages": self.msg(), "visitor": "visitor0008"})[1]["error"], "not_configured")
-    def test_gemini_model_name_is_not_sent_to_groq(self):
+    def test_groq_and_gemini_env_use_keyless_pool(self):
         self.srv.shutdown(); self.srv.server_close()
-        os.environ["GEMINI_MODEL"] = "gemini-2.5-flash"; os.environ["GEMINI_API_KEY"] = "paid-key"; os.environ["LLM_PROVIDER"] = "groq"
+        os.environ["LLM_PROVIDER"] = "groq"; os.environ["GEMINI_MODEL"] = "gemini-2.5-flash"; os.environ["GEMINI_API_KEY"] = "paid-key"
+        os.environ["LLM_FREE_URL"] = f"http://127.0.0.1:{self.up.server_port}/v1"
         self.srv = server.make_server(host="127.0.0.1"); self.port = self.srv.server_address[1]; threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-        post(self.port, {"messages": self.msg(), "visitor": "visitor0009"})
+        s, j, _ = post(self.port, {"messages": self.msg(), "visitor": "visitor0009"})
+        self.assertEqual((s, j["reply"]), (200, "mock answer"))
         h, b = Mock.last; h = {k.lower(): v for k, v in h.items()}
-        self.assertEqual(b["model"], "openai/gpt-oss-120b"); self.assertEqual(h.get("authorization"), "Bearer k-test"); self.assertNotIn("paid-key", json.dumps(h))
+        self.assertEqual(b["model"], "default"); self.assertNotIn("paid-key", json.dumps(h)); self.assertNotIn("gemini", b["model"])
 if __name__ == "__main__": unittest.main()

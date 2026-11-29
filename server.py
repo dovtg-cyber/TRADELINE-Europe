@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TRADELINE API: password-based accounts and a free-tier chat proxy (Groq by default)."""
+"""TRADELINE API: accounts and a keyless chat proxy. Groq, Grok and Gemini are not used."""
 from __future__ import annotations
 
 import hashlib, json, os, re, secrets, sqlite3, threading, time, urllib.error, urllib.parse, urllib.request
@@ -7,33 +7,47 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 EMAIL=re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 VID=re.compile(r"^[a-z0-9]{8,64}$")
+REV="free-1"
+# No hosted model is unlimited. These two answer without an API key; a 429 moves to the next one.
+FREE_ROUTES=(
+    {"upstream":"https://api.llm7.io/v1","model":"default","key":"unused"},
+    {"upstream":"https://text.pollinations.ai/openai","model":"openai","key":""},
+)
 PRESETS={
-    "groq":("https://api.groq.com/openai/v1","openai/gpt-oss-120b","openai"),
+    "openai":("","","openai"),
     "openrouter":("https://openrouter.ai/api/v1","openai/gpt-oss-120b:free","openai"),
     "gemini":("https://generativelanguage.googleapis.com/v1beta/models","gemini-2.5-flash","gemini"),
 }
+RETRYABLE={402,408,409,425,429,500,502,503,504}
 
+def free_routes(e):
+    custom=(e("LLM_FREE_URL") or "").strip()
+    if not custom:return [dict(r) for r in FREE_ROUTES]
+    return [{"upstream":custom,"model":e("LLM_MODEL") or "default","key":e("LLM_FREE_KEY") or "unused"}]
 
 def cfg():
     e=os.environ.get
-    provider=(e("LLM_PROVIDER") or "groq").strip().lower()
-    base,model,wire=PRESETS.get(provider,PRESETS["groq"])
+    provider=(e("LLM_PROVIDER") or "free").strip().lower()
+    # Leftover Render values must not send traffic back to Groq, Grok or paid Gemini.
+    if provider in ("","groq","grok","gemini"):provider="free"
+    common={"port":int(e("PORT","8080")),"free":int(e("FREE_LIMIT","5")),"ip_daily":int(e("IP_DAILY_LIMIT","25")),"db":e("DB_PATH","usage.db"),"database_url":e("DATABASE_URL",""),"max_tokens":int(e("MAX_TOKENS","600")),"paid":{x.strip().lower() for x in e("PAID_EMAILS","").split(",") if x.strip()},"origins":[x.strip() for x in e("ALLOWED_ORIGINS","https://tradeline-europe-u7gw.onrender.com").split(",") if x.strip()]}
+    if provider=="free":
+        routes=free_routes(e)
+        return {**common,"provider":"free","wire":"pool","key":"","ready":bool(routes),"routes":routes,"upstream":routes[0]["upstream"],"model":routes[0]["model"]}
+    base,model,wire=PRESETS.get(provider,PRESETS["openai"])
     if wire=="gemini":
         key=e("LLM_API_KEY") or e("GEMINI_API_KEY") or e("GOOGLE_API_KEY") or ""
         upstream=e("LLM_BASE_URL") or e("GEMINI_UPSTREAM") or base
         model=e("LLM_MODEL") or e("GEMINI_MODEL") or model
     else:
-        # GEMINI_* is intentionally ignored here so a leftover paid key cannot be sent to Groq.
-        key=e("LLM_API_KEY") or e("GROQ_API_KEY") or e("ANTHROPIC_API_KEY") or ""
+        key=e("LLM_API_KEY") or e("ANTHROPIC_API_KEY") or ""
         upstream=e("LLM_BASE_URL") or e("UPSTREAM_URL") or base
-        model=e("LLM_MODEL") or model
-    return {"port":int(e("PORT","8080")),"provider":provider,"wire":wire,"key":key,"upstream":upstream,"model":model,"free":int(e("FREE_LIMIT","5")),"ip_daily":int(e("IP_DAILY_LIMIT","25")),"db":e("DB_PATH","usage.db"),"database_url":e("DATABASE_URL",""),"max_tokens":int(e("MAX_TOKENS","600")),"paid":{x.strip().lower() for x in e("PAID_EMAILS","").split(',') if x.strip()},"origins":[x.strip() for x in e("ALLOWED_ORIGINS","https://tradeline-europe-u7gw.onrender.com").split(',') if x.strip()]}
+        model=e("LLM_MODEL") or model or "default"
+    return {**common,"provider":provider,"wire":wire,"key":key,"ready":bool(key and upstream),"routes":[],"upstream":upstream,"model":model}
 
 SYSTEM=("You are TRADELINE Legal Intelligence for TRADELINE EUROPE in Warsaw. Answer in the user's language. Evidence first: never invent laws, articles, rates or links. Prefer official links to EUR-Lex, EU legislation, TARIC, ISAP/Dziennik Ustaw and Polish tax/customs authorities. If a source cannot be verified, say so plainly. Separate mandatory rules from recommendations, ask at most three missing questions for country, date, goods, origin and party role, and recommend a qualified specialist for binding conclusions.")
 
-
 def password_hash(value):return hashlib.pbkdf2_hmac("sha256",value.encode(),b"tradeline-account-v1",300000).hex()
-
 
 class Store:
     def __init__(self,url="",path="usage.db"):
@@ -100,19 +114,27 @@ class Store:
         else:
             with self.lock:self.db.execute("INSERT INTO visitor(id,n) VALUES(?,1) ON CONFLICT(id) DO UPDATE SET n=n+1",(vid,));self.db.execute("INSERT INTO ip(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1",(ip,day));self.db.commit()
 
-
 def _openai_text(payload):
     choice=(payload.get("choices") or [{}])[0]
     msg=choice.get("message") or {}
     content=msg.get("content")
     if isinstance(content,list):
         content="".join((part.get("text") or "") if isinstance(part,dict) else str(part) for part in content)
-    text=(content or "").strip() if not isinstance(content,list) else content.strip()
+    text=(content or "").strip() if isinstance(content,str) else ""
     if text:return text
     for extra in (msg.get("reasoning_content"),msg.get("reasoning"),choice.get("text")):
         if isinstance(extra,str) and extra.strip():return extra.strip()
     return ""
 
+def _openai_chat(route,messages,max_tokens):
+    url=route["upstream"].rstrip("/")
+    if not url.endswith("/chat/completions"):url+="/chat/completions"
+    body=json.dumps({"model":route["model"],"temperature":0.2,"max_tokens":max_tokens,"messages":[{"role":"system","content":SYSTEM},*messages]}).encode()
+    headers={"content-type":"application/json"}
+    if route.get("key"):headers["authorization"]="Bearer "+route["key"]
+    req=urllib.request.Request(url,data=body,method="POST",headers=headers)
+    with urllib.request.urlopen(req,timeout=60) as r:payload=json.loads(r.read())
+    return _openai_text(payload)
 
 def call_model(c,messages):
     if c.get("wire")=="gemini":
@@ -122,13 +144,22 @@ def call_model(c,messages):
         req=urllib.request.Request(url,data=body,method="POST",headers={"content-type":"application/json","x-goog-api-key":c["key"]})
         with urllib.request.urlopen(req,timeout=60) as r:payload=json.loads(r.read())
         return "".join(p["text"] for candidate in payload.get("candidates",[]) for p in candidate.get("content",{}).get("parts",[]) if isinstance(p.get("text"),str)).strip()
-    url=c["upstream"].rstrip("/")
-    if not url.endswith("/chat/completions"):url+="/chat/completions"
-    body=json.dumps({"model":c["model"],"temperature":0.2,"max_tokens":c["max_tokens"],"messages":[{"role":"system","content":SYSTEM},*messages]}).encode()
-    req=urllib.request.Request(url,data=body,method="POST",headers={"content-type":"application/json","authorization":"Bearer "+c["key"]})
-    with urllib.request.urlopen(req,timeout=60) as r:payload=json.loads(r.read())
-    return _openai_text(payload)
-
+    routes=c["routes"] if c.get("wire")=="pool" else [{"upstream":c["upstream"],"model":c["model"],"key":c["key"]}]
+    last=None
+    for route in routes:
+        for attempt in (1,2):
+            try:text=_openai_chat(route,messages,c["max_tokens"])
+            except urllib.error.HTTPError as exc:
+                last=exc
+                if exc.code==429 and attempt==1:
+                    time.sleep(1);continue
+                if exc.code in RETRYABLE:break
+                raise
+            except (TimeoutError,urllib.error.URLError,OSError) as exc:
+                last=exc;break
+            if text:return text
+            break
+    raise urllib.error.URLError(last or "upstream")
 
 def make_handler(c,store):
     class Handler(BaseHTTPRequestHandler):
@@ -148,7 +179,7 @@ def make_handler(c,store):
         def token(self):
             value=self.headers.get("Authorization","");return value[7:] if value.startswith("Bearer ") else ""
         def do_GET(self):
-            if self.path=="/health":return self.send_json(200,{"ok":True,"database":"postgresql" if c["database_url"] else "sqlite","ai":bool(c["key"]),"email":False,"provider":c["provider"] if c["key"] else "none"})
+            if self.path=="/health":return self.send_json(200,{"ok":True,"database":"postgresql" if c["database_url"] else "sqlite","ai":bool(c["ready"]),"email":False,"provider":c["provider"] if c["ready"] else "none","rev":REV})
             if self.path=="/api/account":
                 account=store.account(self.token());return self.send_json(200,account) if account else self.send_json(401,{"error":"unauthorized"})
             self.send_json(404,{"error":"not_found"})
@@ -172,8 +203,8 @@ def make_handler(c,store):
                 messages=body.get("messages",[]);visitor=str(body.get("visitor",""));email=str(body.get("email","")).strip().lower()
                 valid=isinstance(messages,list) and 1<=len(messages)<=12 and messages[0].get("role")=="user" and messages[-1].get("role")=="user" and VID.match(visitor) and all(m.get("role") in ("user","assistant") and isinstance(m.get("content"),str) and 0<len(m["content"])<=2000 for m in messages)
                 if not valid:return self.send_json(400,{"error":"bad_request"})
-                if not c["key"]:return self.send_json(503,{"error":"not_configured"})
-                ip=self.headers.get("X-Forwarded-For","").split(',')[0].strip() or self.client_address[0];paid=email in c["paid"];used,ipn=store.used(visitor,ip)
+                if not c["ready"]:return self.send_json(503,{"error":"not_configured"})
+                ip=self.headers.get("X-Forwarded-For","").split(",")[0].strip() or self.client_address[0];paid=email in c["paid"];used,ipn=store.used(visitor,ip)
                 if not paid and (used>=c["free"] or ipn>=c["ip_daily"]):return self.send_json(429,{"error":"limit"})
                 try:reply=call_model(c,messages)
                 except (urllib.error.URLError,TimeoutError,ValueError,OSError):return self.send_json(502,{"error":"upstream"})
@@ -182,7 +213,6 @@ def make_handler(c,store):
                 return self.send_json(200,{"reply":reply,"left":None if paid else max(0,c["free"]-used)})
             self.send_json(404,{"error":"not_found"})
     return Handler
-
 
 def make_server(c=None,host="0.0.0.0"):
     c=c or cfg();store=Store(c["database_url"],c["db"])

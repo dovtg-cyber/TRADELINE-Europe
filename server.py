@@ -237,11 +237,11 @@ def make_handler(c,store):
                 if not token:return self.send_json(500,{"error":"account_creation_failed"})
                 return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
             if self.path=="/api/account/profile":
-                username=str(body.get("username","")).strip()
+                username=str(body.get("username","")).strip().lower()
                 company=str(body.get("company","")).strip()
                 website=str(body.get("website","")).strip()
                 context=str(body.get("context","")).strip()
-                if not re.fullmatch(r"[a-zA-Z0-9._ -]{2,40}",username) or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
+                if not re.fullmatch(r"[a-z0-9._-]{3,30}",username.lower()) or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
                 current=store.account(self.token())
                 if not current:return self.send_json(401,{"error":"unauthorized"})
                 if store.username_exists(username,current["id"]):return self.send_json(409,{"error":"username_exists"})

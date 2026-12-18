@@ -228,7 +228,7 @@ def make_handler(c,store):
                 company=str(body.get("company","")).strip()
                 website=str(body.get("website","")).strip()
                 context=str(body.get("context","")).strip()
-                if len(username)<2 or len(company)<2 or len(website)>1000 or len(context)>5000:return self.send_json(400,{"error":"bad_request"})
+                if len(username)<2 or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
                 account=store.update_profile(self.token(),username,company,website,context)
                 return self.send_json(200,{"ok":True,"account":account}) if account else self.send_json(401,{"error":"unauthorized"})
             if self.path=="/api/auth/login":

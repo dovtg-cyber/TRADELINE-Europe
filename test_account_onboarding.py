@@ -41,9 +41,9 @@ class AccountOnboardingTests(unittest.TestCase):
             return exc.code, json.loads(exc.read())
 
     def test_registration_profile_and_account_quota(self):
-        status, created = self.call("POST", "/api/auth/register", {"email": "new-client@example.com"})
+        status, created = self.call("POST", "/api/auth/register", {"email": "new-client@example.com", "username": "new_client"})
         self.assertEqual(status, 201)
-        self.assertTrue(created["username"])
+        self.assertEqual(created["username"], "new_client")
         self.assertTrue(created["password"])
         self.assertEqual(created["account"]["email"], "new-client@example.com")
         token = created["token"]
@@ -77,8 +77,21 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(account["used"], 1)
 
+    def test_username_is_required_and_unique(self):
+        status, _ = self.call("POST", "/api/auth/register", {"email": "missing-name@example.com"})
+        self.assertEqual(status, 400)
+        status, _ = self.call("POST", "/api/auth/register", {
+            "email": "first@example.com", "username": "shared_nick"
+        })
+        self.assertEqual(status, 201)
+        status, error = self.call("POST", "/api/auth/register", {
+            "email": "second@example.com", "username": "shared_nick"
+        })
+        self.assertEqual(status, 409)
+        self.assertEqual(error["error"], "username_exists")
+
     def test_company_requires_public_source_but_individual_does_not(self):
-        status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com"})
+        status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com", "username": "person_123"})
         self.assertEqual(status, 201)
         token = created["token"]
         status, _ = self.call("POST", "/api/account/profile", {

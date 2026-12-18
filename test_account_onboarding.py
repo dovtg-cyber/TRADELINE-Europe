@@ -47,6 +47,11 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertTrue(created["password"])
         self.assertEqual(created["account"]["email"], "new-client@example.com")
         token = created["token"]
+        login_status, logged_in = self.call("POST", "/api/auth/login", {
+            "email": created["username"], "password": created["password"]
+        })
+        self.assertEqual(login_status, 200)
+        self.assertTrue(logged_in["token"])
 
         status, profile = self.call("POST", "/api/account/profile", {
             "username": "New Client", "company": "Example GmbH",

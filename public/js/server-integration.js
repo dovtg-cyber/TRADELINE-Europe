@@ -74,7 +74,7 @@
   window.saveProf=async function(){
     const username=V('ac_n'),company=V('ac_c'),website=V('ac_w'),context=V('ac_ctx');
     if(username.length<2){toast('Enter a username or your name.');return}
-    if(company.length<2){toast('Enter your company name, or use your own name if you do not have a company.');return}
+    if(company.length>0&&website.length<3){toast('Add the company website or another public source, or leave the company name blank if you are an individual.');return}
     try{const result=await request('/api/account/profile',{username,company,website,context},true);syncAccount(result.account);toast('Profile saved');go('app')}
     catch(error){showError(error.code==='unauthorized'?'Please sign in again.':'Could not save your profile. Please try again.')}
   };

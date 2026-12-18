@@ -54,7 +54,7 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertTrue(logged_in["token"])
 
         status, profile = self.call("POST", "/api/account/profile", {
-            "username": "New Client", "company": "Example GmbH",
+            "username": "new_client", "company": "Example GmbH",
             "website": "https://example.com", "context": "Importing goods into the EU"
         }, token)
         self.assertEqual(status, 200)
@@ -95,11 +95,11 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertEqual(status, 201)
         token = created["token"]
         status, _ = self.call("POST", "/api/account/profile", {
-            "username": "Person", "company": "", "website": "", "context": ""
+            "username": "person_123", "company": "", "website": "", "context": ""
         }, token)
         self.assertEqual(status, 200)
         status, _ = self.call("POST", "/api/account/profile", {
-            "username": "Person", "company": "Example Ltd", "website": "", "context": ""
+            "username": "person_123", "company": "Example Ltd", "website": "", "context": ""
         }, token)
         self.assertEqual(status, 400)
 

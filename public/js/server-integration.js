@@ -22,6 +22,7 @@
     load();
     let user=S.users.find(item=>item.email===account.email);
     if(!user){user={id:'server-'+account.id,email:account.email,name:account.name||account.email,role:'client',pw:null,ok:true};S.users.push(user)}
+    user.serverId=account.id;
     user.name=account.name||user.name;
     user.username=account.username||user.username||account.name;
     user.company=account.company||user.company||'';

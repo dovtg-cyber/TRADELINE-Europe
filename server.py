@@ -70,7 +70,7 @@ class Store:
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
         else:
             c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT,role TEXT NOT NULL DEFAULT 'client'); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
-            for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT"),("role","TEXT NOT NULL DEFAULT 'client")):
+            for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT"),("role","TEXT NOT NULL DEFAULT 'client'")):
                 try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
                 except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")

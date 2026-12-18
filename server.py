@@ -67,11 +67,18 @@ class Store:
             c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL,username text,company text,website text,context text)")
             c.execute("CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,user_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at bigint NOT NULL)")
             for col in ("username text","company text","website text","context text"): c.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS "+col)
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
         else:
             c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
             for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT")):
                 try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
                 except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
+    def username_exists(self,username):
+        if self.pg:
+            with self.conn() as c:return c.execute("SELECT 1 FROM accounts WHERE lower(username)=lower(%s)",(username,)).fetchone() is not None
+        return self.db.execute("SELECT 1 FROM accounts WHERE lower(username)=lower(?)",(username,)).fetchone() is not None
+
     def register(self,name,email,password,username):
         uid=secrets.token_urlsafe(18);now=int(time.time())
         try:
@@ -215,13 +222,14 @@ def make_handler(c,store):
             except Exception:return self.send_json(400,{"error":"bad_request"})
             if self.path=="/api/auth/register":
                 email=str(body.get("email","")).strip().lower()
-                if not EMAIL.match(email):return self.send_json(400,{"error":"bad_request"})
-                local=re.sub(r"[^a-z0-9]+","_",email.split("@",1)[0].lower()).strip("_")[:18] or "client"
-                username=local+"_"+secrets.token_hex(2)
+                username=str(body.get("username","")).strip().lower()
+                if not EMAIL.match(email) or not re.fullmatch(r"[a-z0-9._-]{3,30}",username):return self.send_json(400,{"error":"bad_request"})
+                if store.username_exists(username):return self.send_json(409,{"error":"username_exists"})
                 password=secrets.token_urlsafe(15)
                 try:store.register(username,email,password,username)
-                except ValueError:return self.send_json(409,{"error":"email_exists"})
+                except ValueError as exc:return self.send_json(409,{"error":str(exc)})
                 token,account=store.login(email,password)
+                if not token:return self.send_json(500,{"error":"account_creation_failed"})
                 return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
             if self.path=="/api/account/profile":
                 username=str(body.get("username","")).strip()

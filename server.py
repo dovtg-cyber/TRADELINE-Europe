@@ -74,10 +74,15 @@ class Store:
                 try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
                 except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
-    def username_exists(self,username):
+    def username_exists(self,username,exclude_id=None):
         if self.pg:
-            with self.conn() as c:return c.execute("SELECT 1 FROM accounts WHERE lower(username)=lower(%s)",(username,)).fetchone() is not None
-        return self.db.execute("SELECT 1 FROM accounts WHERE lower(username)=lower(?)",(username,)).fetchone() is not None
+            with self.conn() as c:
+                q="SELECT 1 FROM accounts WHERE lower(username)=lower(%s)";args=[username]
+                if exclude_id:q+=" AND id<>%s";args.append(exclude_id)
+                return c.execute(q,tuple(args)).fetchone() is not None
+        q="SELECT 1 FROM accounts WHERE lower(username)=lower(?)";args=[username]
+        if exclude_id:q+=" AND id<>?";args.append(exclude_id)
+        return self.db.execute(q,tuple(args)).fetchone() is not None
 
     def register(self,name,email,password,username):
         uid=secrets.token_urlsafe(18);now=int(time.time())
@@ -236,9 +241,12 @@ def make_handler(c,store):
                 company=str(body.get("company","")).strip()
                 website=str(body.get("website","")).strip()
                 context=str(body.get("context","")).strip()
-                if len(username)<2 or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
+                if not re.fullmatch(r"[a-zA-Z0-9._ -]{2,40}",username) or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
+                current=store.account(self.token())
+                if not current:return self.send_json(401,{"error":"unauthorized"})
+                if store.username_exists(username,current["id"]):return self.send_json(409,{"error":"username_exists"})
                 account=store.update_profile(self.token(),username,company,website,context)
-                return self.send_json(200,{"ok":True,"account":account}) if account else self.send_json(401,{"error":"unauthorized"})
+                return self.send_json(200,{"ok":True,"account":account})
             if self.path=="/api/auth/login":
                 email=str(body.get("email","")).strip().lower();password=str(body.get("password",""));token,account=store.login(email,password)
                 if not token:return self.send_json(401,{"error":"invalid_credentials"})

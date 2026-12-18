@@ -44,7 +44,7 @@
     const email=V('em').toLowerCase();
     const password=document.querySelector('#pw')?.value||'';
     if(mode==='up'&&!/^\S+@\S+\.\S+$/.test(email)){showError('Enter a valid email address.');return}
-    if(mode!=='up'&&!/^\S+@\S+\.\S+$/.test(email)&&!^[a-z0-9_]{3,30}$/.test(email)){showError('Enter your email or generated username.');return}
+    if(mode!=='up'&&!/^\S+@\S+\.\S+$/.test(email)&&!/^[a-z0-9_]{3,30}$/.test(email)){showError('Enter your email or generated username.');return}
     if(mode!=='up'&&password.length<8){showError('Enter your password (at least 8 characters).');return}
     try{
       let result;

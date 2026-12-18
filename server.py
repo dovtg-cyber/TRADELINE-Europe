@@ -104,8 +104,8 @@ class Store:
         return uid
     def login(self,email,password):
         if self.pg:
-            with self.conn() as c:row=c.execute("SELECT id,password FROM accounts WHERE email=%s",(email,)).fetchone()
-        else:row=self.db.execute("SELECT id,password FROM accounts WHERE email=?",(email,)).fetchone()
+            with self.conn() as c:row=c.execute("SELECT id,password FROM accounts WHERE email=%s OR username=%s",(email,email)).fetchone()
+        else:row=self.db.execute("SELECT id,password FROM accounts WHERE email=? OR username=?",(email,email)).fetchone()
         if not row or not secrets.compare_digest(row[1],password_hash(password)):return None,None
         token=secrets.token_urlsafe(32);expires=int(time.time())+30*86400
         if self.pg:

@@ -122,7 +122,7 @@ function login(){
  <button onclick="auth()">${reg?'Create account':'Sign in'}</button>
  <button class="g" onclick="mode='${reg?'in':'up'}';draw()">${reg?'I already have an account':'Create account'}</button>
  <p id="er" class="sm" style="color:var(--bad)"></p>
- ${reg?'':'<p><a class="lk2" onclick="fp=null;go(\\'forgot\\')">Forgot your password?</a></p>'}`
+ ${reg?'':'<p><a class="lk2" onclick="fp=null;go(\'forgot\')">Forgot your password?</a></p>'}`
 }
 async function auth(){load();const e=V('em').toLowerCase(),p=document.getElementById('pw').value,er=$('#er');if(!/\S+@\S+\.\S+/.test(e)||p.length<6){er.textContent='Enter a valid email and a password of at least 6 characters.';return}
  let u=S.users.find(x=>x.email===e);const hp=await h(p);

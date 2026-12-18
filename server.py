@@ -64,11 +64,30 @@ class Store:
         if pg:
             c.execute("CREATE TABLE IF NOT EXISTS visitor(id text PRIMARY KEY,n bigint NOT NULL)")
             c.execute("CREATE TABLE IF NOT EXISTS ip(ip text,day text,n bigint NOT NULL,PRIMARY KEY(ip,day))")
-            c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL)")
+            c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL,username text,company text,website text,context text)")
             c.execute("CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,user_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at bigint NOT NULL)")
         else:
-            c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
-    def register(self,name,email,password):
+            c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
+    def register(self,name,email,password,username):
+        uid=secrets.token_urlsafe(18);now=int(time.time())
+        try:
+            if self.pg:
+                with self.conn() as c:c.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username) VALUES(%s,%s,%s,%s,true,%s,%s)",(uid,email,name,password_hash(password),now,username))
+            else:
+                with self.lock:self.db.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username) VALUES(?,?,?,?,1,?,?)",(uid,email,name,password_hash(password),now,username));self.db.commit()
+        except Exception as exc:
+            if "unique" in str(exc).lower():raise ValueError("email_exists") from exc
+            raise
+        return uid
+
+    def update_profile(self,token,username,company,website,context):
+        account=self.account(token)
+        if not account:return None
+        if self.pg:
+            with self.conn() as c:c.execute("UPDATE accounts SET username=%s,name=%s,company=%s,website=%s,context=%s WHERE id=%s",(username,username,company,website,context,account["id"]))
+        else:
+            with self.lock:self.db.execute("UPDATE accounts SET username=?,name=?,company=?,website=?,context=? WHERE id=?",(username,username,company,website,context,account["id"]));self.db.commit()
+        return self.account(token)
         uid=secrets.token_urlsafe(18);now=int(time.time())
         try:
             if self.pg:
@@ -92,9 +111,9 @@ class Store:
         return token,self.account(token)
     def account(self,token):
         if self.pg:
-            with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
+            with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
         else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
-        return {"id":row[0],"email":row[1],"name":row[2],"verified":bool(row[3])} if row else None
+        return {"id":row[0],"email":row[1],"name":row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","verified":bool(row[3])} if row else None
     def logout(self,token):
         if self.pg:
             with self.conn() as c:c.execute("DELETE FROM sessions WHERE token=%s",(token,))
@@ -181,18 +200,33 @@ def make_handler(c,store):
         def do_GET(self):
             if self.path=="/health":return self.send_json(200,{"ok":True,"database":"postgresql" if c["database_url"] else "sqlite","ai":bool(c["ready"]),"email":False,"provider":c["provider"] if c["ready"] else "none","rev":REV})
             if self.path=="/api/account":
-                account=store.account(self.token());return self.send_json(200,account) if account else self.send_json(401,{"error":"unauthorized"})
+                account=store.account(self.token())
+                if not account:return self.send_json(401,{"error":"unauthorized"})
+                vid=hashlib.sha256(("account:"+account["id"]).encode()).hexdigest()[:32]
+                used,_=store.used(vid,"")
+                return self.send_json(200,{**account,"used":used,"limit":c["free"],"left":max(0,c["free"]-used)})
             self.send_json(404,{"error":"not_found"})
         def do_POST(self):
             try:body=self.body()
             except Exception:return self.send_json(400,{"error":"bad_request"})
             if self.path=="/api/auth/register":
-                name=str(body.get("name","")).strip();email=str(body.get("email","")).strip().lower();password=str(body.get("password",""))
-                if len(name)<2 or not EMAIL.match(email) or len(password)<8:return self.send_json(400,{"error":"bad_request"})
-                try:uid=store.register(name,email,password)
+                email=str(body.get("email","")).strip().lower()
+                if not EMAIL.match(email):return self.send_json(400,{"error":"bad_request"})
+                local=re.sub(r"[^a-z0-9]+","_",email.split("@",1)[0].lower()).strip("_")[:18] or "client"
+                username=local+"_"+secrets.token_hex(2)
+                password=secrets.token_urlsafe(15)
+                try:store.register(username,email,password,username)
                 except ValueError:return self.send_json(409,{"error":"email_exists"})
                 token,account=store.login(email,password)
-                return self.send_json(201,{"ok":True,"token":token,"account":account})
+                return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
+            if self.path=="/api/account/profile":
+                username=str(body.get("username","")).strip()
+                company=str(body.get("company","")).strip()
+                website=str(body.get("website","")).strip()
+                context=str(body.get("context","")).strip()
+                if len(username)<2 or len(company)<2 or len(website)>1000 or len(context)>5000:return self.send_json(400,{"error":"bad_request"})
+                account=store.update_profile(self.token(),username,company,website,context)
+                return self.send_json(200,{"ok":True,"account":account}) if account else self.send_json(401,{"error":"unauthorized"})
             if self.path=="/api/auth/login":
                 email=str(body.get("email","")).strip().lower();password=str(body.get("password",""));token,account=store.login(email,password)
                 if not token:return self.send_json(401,{"error":"invalid_credentials"})
@@ -201,16 +235,18 @@ def make_handler(c,store):
             if self.path in ("/api/auth/forgot","/api/auth/reset"):return self.send_json(501,{"error":"email_disabled"})
             if self.path=="/api/chat":
                 messages=body.get("messages",[]);visitor=str(body.get("visitor",""));email=str(body.get("email","")).strip().lower()
+                account=store.account(self.token())
+                if account:visitor=hashlib.sha256(("account:"+account["id"]).encode()).hexdigest()[:32]
                 valid=isinstance(messages,list) and 1<=len(messages)<=12 and messages[0].get("role")=="user" and messages[-1].get("role")=="user" and VID.match(visitor) and all(m.get("role") in ("user","assistant") and isinstance(m.get("content"),str) and 0<len(m["content"])<=2000 for m in messages)
                 if not valid:return self.send_json(400,{"error":"bad_request"})
                 if not c["ready"]:return self.send_json(503,{"error":"not_configured"})
-                ip=self.headers.get("X-Forwarded-For","").split(",")[0].strip() or self.client_address[0];paid=email in c["paid"];used,ipn=store.used(visitor,ip)
+                ip=self.headers.get("X-Forwarded-For","").split(",")[0].strip() or self.client_address[0];paid=bool(account and account["email"] in c["paid"]) or (not account and email in c["paid"]);used,ipn=store.used(visitor,ip)
                 if not paid and (used>=c["free"] or ipn>=c["ip_daily"]):return self.send_json(429,{"error":"limit"})
                 try:reply=call_model(c,messages)
                 except (urllib.error.URLError,TimeoutError,ValueError,OSError):return self.send_json(502,{"error":"upstream"})
                 if not reply:return self.send_json(502,{"error":"empty"})
                 if not paid:store.bump(visitor,ip);used+=1
-                return self.send_json(200,{"reply":reply,"left":None if paid else max(0,c["free"]-used)})
+                return self.send_json(200,{"reply":reply,"used":None if paid else used,"left":None if paid else max(0,c["free"]-used),"limit":c["free"]})
             self.send_json(404,{"error":"not_found"})
     return Handler
 

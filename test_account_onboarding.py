@@ -83,7 +83,7 @@ class AccountOnboardingTests(unittest.TestCase):
         token, account = self.store.login("owner@example.com", "use-a-long-production-secret")
         self.assertTrue(token)
         self.assertEqual(account["role"], "admin")
-        self.assertNotEqual(account["password"] if "password" in account else "", "use-a-long-production-secret")
+        self.assertNotIn("password", account)
 
     def test_existing_database_gets_profile_columns(self):
         path = os.path.join(self.tmp.name, "legacy.db")

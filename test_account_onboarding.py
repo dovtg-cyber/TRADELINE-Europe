@@ -1,0 +1,90 @@
+import json
+import os
+import tempfile
+import threading
+import unittest
+from http.server import HTTPServer
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+import server
+
+
+class AccountOnboardingTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = server.Store(path=os.path.join(self.tmp.name, "accounts.db"))
+        self.config = server.cfg()
+        self.config.update({"ready": True, "free": 5, "ip_daily": 25, "origins": []})
+        self.original_call_model = server.call_model
+        server.call_model = lambda config, messages: "test answer"
+        self.http = HTTPServer(("127.0.0.1", 0), server.make_handler(self.config, self.store))
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%s" % self.http.server_port
+
+    def tearDown(self):
+        server.call_model = self.original_call_model
+        self.http.shutdown()
+        self.http.server_close()
+        self.tmp.cleanup()
+
+    def call(self, method, path, body=None, token=None):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        req = Request(self.base + path, data=json.dumps(body or {}).encode() if method == "POST" else None,
+                      headers=headers, method=method)
+        try:
+            with urlopen(req) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_registration_profile_and_account_quota(self):
+        status, created = self.call("POST", "/api/auth/register", {"email": "new-client@example.com"})
+        self.assertEqual(status, 201)
+        self.assertTrue(created["username"])
+        self.assertTrue(created["password"])
+        self.assertEqual(created["account"]["email"], "new-client@example.com")
+        token = created["token"]
+
+        status, profile = self.call("POST", "/api/account/profile", {
+            "username": "New Client", "company": "Example GmbH",
+            "website": "https://example.com", "context": "Importing goods into the EU"
+        }, token)
+        self.assertEqual(status, 200)
+        self.assertEqual(profile["account"]["company"], "Example GmbH")
+
+        status, account = self.call("GET", "/api/account", token=token)
+        self.assertEqual(status, 200)
+        self.assertEqual(account["used"], 0)
+
+        messages = [{"role": "user", "content": "What documents do I need?"}]
+        status, answer = self.call("POST", "/api/chat", {
+            "messages": messages, "visitor": "visitor12345678"
+        }, token)
+        self.assertEqual(status, 200)
+        self.assertEqual(answer["reply"], "test answer")
+        self.assertEqual(answer["used"], 1)
+        self.assertEqual(answer["left"], 4)
+
+        status, account = self.call("GET", "/api/account", token=token)
+        self.assertEqual(status, 200)
+        self.assertEqual(account["used"], 1)
+
+    def test_company_requires_public_source_but_individual_does_not(self):
+        status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com"})
+        self.assertEqual(status, 201)
+        token = created["token"]
+        status, _ = self.call("POST", "/api/account/profile", {
+            "username": "Person", "company": "", "website": "", "context": ""
+        }, token)
+        self.assertEqual(status, 200)
+        status, _ = self.call("POST", "/api/account/profile", {
+            "username": "Person", "company": "Example Ltd", "website": "", "context": ""
+        }, token)
+        self.assertEqual(status, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

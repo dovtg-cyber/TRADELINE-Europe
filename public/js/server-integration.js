@@ -25,9 +25,9 @@
     user.serverId=account.id;
     user.name=account.name||user.name;
     user.username=account.username||user.username||account.name;
-    user.company=account.company||user.company||'';
-    user.website=account.website||user.website||'';
-    user.context=account.context||user.context||'';
+    user.company=account.company??'';
+    user.website=account.website??'';
+    user.context=account.context??'';
     user.aiUsed=Number(account.used||user.aiUsed||0);
     user.ok=true;
     save();

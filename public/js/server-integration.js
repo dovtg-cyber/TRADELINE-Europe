@@ -95,4 +95,11 @@
     ceid=null;
     go('');
   };
+  const existingToken=sessionStorage.getItem('tl_server_token');
+  if(existingToken){
+    fetch(API+'/api/account',{headers:{Authorization:'Bearer '+existingToken}})
+      .then(response=>{if(!response.ok)throw new Error('session_expired');return response.json()})
+      .then(account=>syncAccount(account))
+      .catch(()=>{sessionStorage.removeItem('tl_server_token');sessionStorage.removeItem('tl_server_email');ssDel('tlu')});
+  }
 })();

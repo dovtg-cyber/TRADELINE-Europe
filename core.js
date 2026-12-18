@@ -70,7 +70,6 @@ const idb={db:null,open(){return new Promise(r=>{const t=setTimeout(()=>r(0),150
  put(id,b){return new Promise(r=>{try{const t=this.db.transaction('f','readwrite');t.objectStore('f').put(b,id);t.oncomplete=()=>r(1);t.onerror=()=>r(0)}catch(e){r(0)}})},
  get(id){return new Promise(r=>{try{const q=this.db.transaction('f').objectStore('f').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}};
 async function boot(){addEventListener('error',e=>toast('Error: '+(e.message||'unknown')));addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||'unknown')));stSet('tl_t','1');await idb.open();if(!load()){S=seed();save()}
- try{const u=ssGet('tlu');if(u)me=S.users.find(x=>x.id===u)||null}catch(e){}
  $('#cities').innerHTML=Object.keys(CITY).map(c=>`<option value="${c}">`).join('');route=location.hash.slice(1);draw()}
 const go=r=>{if(location.hash.slice(1)===r){route=r;draw()}else location.hash=r};
 addEventListener('hashchange',()=>{route=location.hash.slice(1);scrollTo(0,0);draw()});

@@ -1,4 +1,4 @@
-name: Python tests
+name: Python and frontend checks
 
 on:
   pull_request:

@@ -64,10 +64,43 @@ class Store:
         if pg:
             c.execute("CREATE TABLE IF NOT EXISTS visitor(id text PRIMARY KEY,n bigint NOT NULL)")
             c.execute("CREATE TABLE IF NOT EXISTS ip(ip text,day text,n bigint NOT NULL,PRIMARY KEY(ip,day))")
-            c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL,username text,company text,website text,context text)")
+            c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL,username text,company text,website text,context text,role text NOT NULL DEFAULT 'client')")
             c.execute("CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,user_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at bigint NOT NULL)")
+            for col in ("username text","company text","website text","context text","role text NOT NULL DEFAULT 'client'"): c.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS "+col)
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
         else:
-            c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
+            c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT,role TEXT NOT NULL DEFAULT 'client'); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
+            for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT"),("role","TEXT NOT NULL DEFAULT 'client'")):
+                try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
+                except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
+            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
+    def bootstrap_admin(self,email,password):
+        email=(email or "").strip().lower();password=password or ""
+        if not email and not password:return
+        if not EMAIL.match(email) or len(password)<16:raise ValueError("Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD of at least 16 characters")
+        now=int(time.time())
+        if self.pg:
+            with self.conn() as c:
+                row=c.execute("SELECT id FROM accounts WHERE lower(email)=lower(%s)",(email,)).fetchone()
+                if row:c.execute("UPDATE accounts SET name='Owner',password=%s,verified=true,role='admin' WHERE id=%s",(password_hash(password),row[0]))
+                else:c.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,role) VALUES(%s,%s,'Owner',%s,true,%s,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now))
+        else:
+            row=self.db.execute("SELECT id FROM accounts WHERE lower(email)=lower(?)",(email,)).fetchone()
+            if row:
+                with self.lock:self.db.execute("UPDATE accounts SET name='Owner',password=?,verified=1,role='admin' WHERE id=?",(password_hash(password),row[0]));self.db.commit()
+            else:
+                with self.lock:self.db.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,role) VALUES(?,?, 'Owner',?,1,?,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now));self.db.commit()
+
+    def username_exists(self,username,exclude_id=None):
+        if self.pg:
+            with self.conn() as c:
+                q="SELECT 1 FROM accounts WHERE lower(username)=lower(%s)";args=[username]
+                if exclude_id:q+=" AND id<>%s";args.append(exclude_id)
+                return c.execute(q,tuple(args)).fetchone() is not None
+        q="SELECT 1 FROM accounts WHERE lower(username)=lower(?)";args=[username]
+        if exclude_id:q+=" AND id<>?";args.append(exclude_id)
+        return self.db.execute(q,tuple(args)).fetchone() is not None
+
     def register(self,name,email,password,username):
         uid=secrets.token_urlsafe(18);now=int(time.time())
         try:
@@ -100,8 +133,8 @@ class Store:
         return uid
     def login(self,email,password):
         if self.pg:
-            with self.conn() as c:row=c.execute("SELECT id,password FROM accounts WHERE email=%s",(email,)).fetchone()
-        else:row=self.db.execute("SELECT id,password FROM accounts WHERE email=?",(email,)).fetchone()
+            with self.conn() as c:row=c.execute("SELECT id,password FROM accounts WHERE email=%s OR username=%s",(email,email)).fetchone()
+        else:row=self.db.execute("SELECT id,password FROM accounts WHERE email=? OR username=?",(email,email)).fetchone()
         if not row or not secrets.compare_digest(row[1],password_hash(password)):return None,None
         token=secrets.token_urlsafe(32);expires=int(time.time())+30*86400
         if self.pg:
@@ -111,9 +144,9 @@ class Store:
         return token,self.account(token)
     def account(self,token):
         if self.pg:
-            with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
-        else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
-        return {"id":row[0],"email":row[1],"name":row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","verified":bool(row[3])} if row else None
+            with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context,a.role FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
+        else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context,a.role FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
+        return {"id":row[0],"email":row[1],"name":row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","role":row[8] or "client","verified":bool(row[3])} if row else None
     def logout(self,token):
         if self.pg:
             with self.conn() as c:c.execute("DELETE FROM sessions WHERE token=%s",(token,))
@@ -211,22 +244,26 @@ def make_handler(c,store):
             except Exception:return self.send_json(400,{"error":"bad_request"})
             if self.path=="/api/auth/register":
                 email=str(body.get("email","")).strip().lower()
-                if not EMAIL.match(email):return self.send_json(400,{"error":"bad_request"})
-                local=re.sub(r"[^a-z0-9]+","_",email.split("@",1)[0].lower()).strip("_")[:18] or "client"
-                username=local+"_"+secrets.token_hex(2)
+                username=str(body.get("username","")).strip().lower()
+                if not EMAIL.match(email) or not re.fullmatch(r"[a-z0-9._-]{3,30}",username):return self.send_json(400,{"error":"bad_request"})
+                if store.username_exists(username):return self.send_json(409,{"error":"username_exists"})
                 password=secrets.token_urlsafe(15)
                 try:store.register(username,email,password,username)
-                except ValueError:return self.send_json(409,{"error":"email_exists"})
+                except ValueError as exc:return self.send_json(409,{"error":str(exc)})
                 token,account=store.login(email,password)
+                if not token:return self.send_json(500,{"error":"account_creation_failed"})
                 return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
             if self.path=="/api/account/profile":
-                username=str(body.get("username","")).strip()
+                username=str(body.get("username","")).strip().lower()
                 company=str(body.get("company","")).strip()
                 website=str(body.get("website","")).strip()
                 context=str(body.get("context","")).strip()
-                if len(username)<2 or len(company)<2 or len(website)>1000 or len(context)>5000:return self.send_json(400,{"error":"bad_request"})
+                if not re.fullmatch(r"[a-z0-9._-]{3,30}",username.lower()) or len(company)>200 or len(website)>1000 or len(context)>5000 or (company and len(website)<3):return self.send_json(400,{"error":"bad_request"})
+                current=store.account(self.token())
+                if not current:return self.send_json(401,{"error":"unauthorized"})
+                if store.username_exists(username,current["id"]):return self.send_json(409,{"error":"username_exists"})
                 account=store.update_profile(self.token(),username,company,website,context)
-                return self.send_json(200,{"ok":True,"account":account}) if account else self.send_json(401,{"error":"unauthorized"})
+                return self.send_json(200,{"ok":True,"account":account})
             if self.path=="/api/auth/login":
                 email=str(body.get("email","")).strip().lower();password=str(body.get("password",""));token,account=store.login(email,password)
                 if not token:return self.send_json(401,{"error":"invalid_credentials"})
@@ -252,6 +289,7 @@ def make_handler(c,store):
 
 def make_server(c=None,host="0.0.0.0"):
     c=c or cfg();store=Store(c["database_url"],c["db"])
+    store.bootstrap_admin(os.environ.get("ADMIN_EMAIL",""),os.environ.get("ADMIN_PASSWORD",""))
     return ThreadingHTTPServer((host,c["port"]),make_handler(c,store))
 
 if __name__=="__main__":

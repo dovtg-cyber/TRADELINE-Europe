@@ -49,7 +49,7 @@ function ssDel(k){delete mem['s_'+k];try{sessionStorage.removeItem(k)}catch(e){}
 function load(){try{const v=stGet(KEY);if(v){const o=JSON.parse(v);if(o&&o.users)S=o}}catch(e){}return S||null}
 function save(){if(!stSet(KEY,JSON.stringify(S))&&!save.w){save.w=1;toast('Your browser blocks storage: data is kept only until you close this page.')}}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3800)}
-const seed=()=>({users:[{id:'u0',email:'admin@tradeline.eu',name:'Owner',role:'admin',pw:null,ok:true}],requests:[],eng:[],notes:[],outbox:[],log:[],
+const seed=()=>({users:[],requests:[],eng:[],notes:[],outbox:[],log:[],
  posts:[{id:'p1',t:'Welcome to the TRADELINE journal',body:'This is the first article. Publish news and guides from the admin account, with images and links to other articles.',pub:true,ts:Date.now()}],req:'',mail:'dovtg@icloud.com',qr:null});
 const usr=id=>S.users.find(x=>x.id===id)||{email:'—',name:'—'};
 const log=m=>{S.log.unshift({ts:Date.now(),m});S.log=S.log.slice(0,80)};
@@ -69,15 +69,14 @@ async function h(s){const t='tl|'+s;try{if(window.crypto&&crypto.subtle){const b
 const idb={db:null,open(){return new Promise(r=>{const t=setTimeout(()=>r(0),1500);try{const q=indexedDB.open('tlf',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{clearTimeout(t);this.db=q.result;r(1)};q.onerror=()=>{clearTimeout(t);r(0)}}catch(e){clearTimeout(t);r(0)}})},
  put(id,b){return new Promise(r=>{try{const t=this.db.transaction('f','readwrite');t.objectStore('f').put(b,id);t.oncomplete=()=>r(1);t.onerror=()=>r(0)}catch(e){r(0)}})},
  get(id){return new Promise(r=>{try{const q=this.db.transaction('f').objectStore('f').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}};
-async function boot(){addEventListener('error',e=>toast('Error: '+(e.message||'unknown')));addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||'unknown')));stSet('tl_t','1');await idb.open();if(!load()){S=seed();S.users[0].pw=await h('Admin#2026');save()}
- try{const u=ssGet('tlu');if(u)me=S.users.find(x=>x.id===u)||null}catch(e){}
+async function boot(){addEventListener('error',e=>toast('Error: '+(e.message||'unknown')));addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||'unknown')));stSet('tl_t','1');await idb.open();if(!load()){S=seed();save()}
  $('#cities').innerHTML=Object.keys(CITY).map(c=>`<option value="${c}">`).join('');route=location.hash.slice(1);draw()}
 const go=r=>{if(location.hash.slice(1)===r){route=r;draw()}else location.hash=r};
 addEventListener('hashchange',()=>{route=location.hash.slice(1);scrollTo(0,0);draw()});
 addEventListener('storage',()=>{load();poll();const a=document.activeElement;if(me&&me.role!=='admin'&&route==='app'&&(!a||a.tagName==='BODY'))draw()});
 const pend=()=>S.requests.filter(r=>r.st==='claimed'||r.st==='new'||r.cn).length+S.eng.reduce((n,e)=>n+(e.events||[]).filter(v=>v.st==='requested').length,0);
 function nav(){const adm=me&&me.role==='admin',n=adm?pend():me?S.notes.filter(x=>x.uid===me.id&&!x.read).length:0;
- return `<nav><b onclick="go('')">TRADELINE EUROPE</b><a onclick="go('services')">Services</a><a onclick="go('legal')">Legal Intelligence</a><a onclick="go('journal')">Journal</a>${me?`<a onclick="ceid=null;eid=null;cid=null;go('app')">${adm?'Admin':'Workspace'}${n?`<span class="bd">${n}</span>`:''}</a><a onclick="go('account')">Account</a><a onclick="out()">Sign out</a>`:`<a onclick="go('login')">Sign in</a>`}</nav>`}
+ return `<nav><b onclick="go('')">TRADELINE EUROPE</b><a onclick="go('services')">Services</a><a onclick="go('legal')">Legal Intelligence</a><a onclick="go('journal')">Journal</a>${me?`<a onclick="ceid=null;eid=null;cid=null;go('app')">${adm?'Admin':'Workspace'}${n?`<span class="bd">${n}</span>`:''}</a><a class="tl-profile-nav" onclick="go('account')"><span class="tl-avatar">${esc((me.name||me.email||'U').slice(0,1).toUpperCase())}</span><span>${esc(me.name||me.email)}</span></a><a onclick="out()">Sign out</a>`:`<a onclick="go('login')">Sign in</a>`}</nav>`}
 const foot=()=>`<footer><b>TRADELINE EUROPE</b><br>Warszawa, Polska<br><a href="tel:+48793683931">+48 793 683 931</a> · <a href="https://wa.me/48793683931" target="_blank" rel="noopener">WhatsApp</a><br><a href="mailto:gdm120609@gmail.com">gdm120609@gmail.com</a> · <a href="mailto:dovtg@icloud.com">dovtg@icloud.com</a><br><span>Prices in EUR excl. VAT</span></footer>`
 function banner(){let w=storOK?'':'<div class="demo" style="margin-top:12px"><b>Storage is blocked in this browser.</b> The site works, but your data lasts only until you close this page.</div>';
  if(!me||me.role!=='admin')return w;const n=pend();return w+(n?`<div class="demo" style="border:1px solid var(--ac);display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px"><span><b>${n}</b> item${n>1?'s need':' needs'} your action</span><button onclick="atab='inbox';eid=null;cid=null;go('app')">Open inbox</button></div>`:'')}
@@ -113,13 +112,18 @@ function post(id){const adm=me&&me.role==='admin',p=S.posts.find(x=>x.id===id&&(
 async function hydrate(root){for(const i of (root||document).querySelectorAll('img[data-fid]')){if(i.dataset.ok)continue;const b=await idb.get(i.dataset.fid);if(b){const r=new FileReader();r.onload=()=>{i.src=r.result;i.dataset.ok=1};r.readAsDataURL(b)}}}
 /* ---------- auth ---------- */
 const gen=()=>String(Math.floor(100000+Math.random()*900000));
-function login(){const reg=mode==='up';return `<h1>${reg?'Create account':'Sign in'}</h1>${reg?'<label>Name</label><input id="nm">':''}<label>Email</label><input id="em" type="email"><label>Password</label><input id="pw" type="password" onkeydown="if(event.key==='Enter')auth()"><button onclick="auth()">${reg?'Create account':'Sign in'}</button> <button class="g" onclick="mode='${reg?'in':'up'}';draw()">${reg?'I have an account':'Create account'}</button><p id="er" class="sm" style="color:var(--bad)"></p>${reg?'':'<p><a class="lk2" onclick="fp=null;go(\'forgot\')">Forgot your password?</a></p>'}<p class="mu sm">Demo owner login: admin@tradeline.eu / Admin#2026</p>`}
-async function auth(){load();const e=V('em').toLowerCase(),p=document.getElementById('pw').value,er=$('#er');if(!/\S+@\S+\.\S+/.test(e)||p.length<6){er.textContent='Enter a valid email and a password of at least 6 characters.';return}
- let u=S.users.find(x=>x.email===e);const hp=await h(p);
- if(mode==='up'){if(u){er.textContent='This email is already registered.';return}u={id:'u'+rid(),email:e,name:V('nm')||e,role:'client',pw:hp,ok:false,code:gen()};S.users.push(u);log('New account '+e)}
- else if(!u||u.pw!==hp){er.textContent='Wrong email or password.';return}
- if(!u.ok){u.code=gen();mail(e,'Your TRADELINE verification code','Your code: '+u.code);save();vemail=e;go('verify');return}
- save();signIn(u)}
+function login(){
+ const reg=mode==='up';
+ return `<h1>${reg?'Create your account':'Sign in'}</h1>
+ ${reg?'<p class="mu">Start with your email and the username you want to use. We will create your personal workspace and generate a secure password.</p>':''}
+ <label>Email</label><input id="em" type="${reg?'email':'text'}" autocomplete="${reg?'email':'username'}" onkeydown="if(event.key==='Enter')auth()">
+ ${reg?'<label>Choose a username</label><input id="nick" type="text" minlength="3" maxlength="30" autocomplete="username" placeholder="e.g. alex_trade" onkeydown="if(event.key===\'Enter\')auth()">':'<label>Password</label><input id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')auth()">'}
+ <button onclick="auth()">${reg?'Create account':'Sign in'}</button>
+ <button class="g" onclick="mode='${reg?'in':'up'}';draw()">${reg?'I already have an account':'Create account'}</button>
+ <p id="er" class="sm" style="color:var(--bad)"></p>
+ ${reg?'':'<p><a class="lk2" onclick="fp=null;go(\'forgot\')">Forgot your password?</a></p>'}`
+}
+async function auth(){const er=$('#er');if(er)er.textContent='The secure account service is not connected. Please refresh the page or try again later.'}
 function signIn(u){me=u;ssSet('tlu',u.id);const a=after;after=null;ceid=null;if(a==='req')go('request');else if(a==='legal')go('legal');else if(a&&a.startsWith('fix:')){buyFixed(a.split(':')[1],0,true)}else go('app')}
 function verify(){const u=S.users.find(x=>x.email===vemail);if(!u)return login();
  return `<h1>Confirm your email</h1><p class="mu">Enter the 6-digit code sent to <b>${esc(u.email)}</b>.</p><label>Code</label><input id="vc" inputmode="numeric" maxlength="6" onkeydown="if(event.key==='Enter')vok()"><button onclick="vok()">Confirm</button> <button class="g" onclick="vres()">Send a new code</button><p id="er" class="sm" style="color:var(--bad)"></p>
@@ -178,10 +182,8 @@ function fpSend(){const e=V('fe').toLowerCase();if(!/\S+@\S+\.\S+/.test(e)){$('#
 async function fpDo(){load();const u=S.users.find(x=>x.email===fp.email),a=document.getElementById('f1').value,b=document.getElementById('f2').value,er=$('#er');
  if(!u||!u.rc||V('fc')!==u.rc||Date.now()>u.rx){er.textContent='The code is not correct or has expired.';return}if(a.length<6){er.textContent='Password must have at least 6 characters.';return}if(a!==b){er.textContent='The passwords do not match.';return}
  u.pw=await h(a);u.rc=null;u.ok=true;save();fp=null;mode='in';toast('Password updated. Please sign in.');go('login')}
-function acct(){if(!me)return '<h1>Please sign in</h1><button onclick="go(\'login\')">Sign in</button>';const u=me;
- return `<h1>Account settings</h1><h2>Profile</h2><label>Name</label><input id="ac_n" value="${esc(u.name)}"><label>Company</label><input id="ac_c" value="${esc(u.company||'')}"><label>Phone</label><input id="ac_p" value="${esc(u.phone||'')}"><button onclick="saveProf()">Save profile</button>
- <h2>Email</h2><p class="sm mu">Current: ${esc(u.email)}</p>${u.pend?`<label>Enter the code sent to ${esc(u.pend.email)}</label><input id="ac_k" inputmode="numeric" maxlength="6"><button onclick="ec2()">Confirm new email</button> <button class="g" onclick="u0()">Cancel</button><div class="demo"><b>Demo mode.</b> The code is shown here: <b>${u.pend.code}</b></div>`:`<label>New email</label><input id="ac_e" type="email"><button class="g" onclick="ec1()">Send confirmation code</button>`}
- <h2>Password</h2><label>Current password</label><input id="ac_o" type="password"><label>New password</label><input id="ac_w" type="password"><label>Repeat new password</label><input id="ac_r" type="password"><button onclick="cpw()">Change password</button>`}
+function acct(){if(!me)return `<h1>Please sign in</h1><button onclick="go('login')">Sign in</button>`;const u=me;
+ return `<div class="tl-settings-head"><div class="tl-avatar tl-avatar-large">${esc((u.name||u.email).slice(0,1).toUpperCase())}</div><div><div class="eb">Personal workspace</div><h1 style="margin:2px 0">${esc(u.name||u.email)}</h1><p class="mu sm">${esc(u.email)}</p></div></div><h2>Profile & company</h2><label>Username</label><input id="ac_n" value="${esc(u.username||u.name||'')}" minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]{3,30}" placeholder="e.g. alex_trade"><label>Company name (leave blank if you are registering as an individual)</label><input id="ac_c" value="${esc(u.company||'')}" placeholder="Company name"><label>Website or another public source (required for a company)</label><input id="ac_w" value="${esc(u.website||'')}" placeholder="https://…"><label>About you, your company, goals or any useful context</label><textarea id="ac_ctx" placeholder="Tell us what you do and what you want to achieve…">${esc(u.context||'')}</textarea><button onclick="saveProf()">Save profile</button>`}
 function saveProf(){load();const u=S.users.find(x=>x.id===me.id);if(!V('ac_n')){toast('Name cannot be empty');return}u.name=V('ac_n');u.company=V('ac_c');u.phone=V('ac_p');save();toast('Profile saved');poll()}
 function ec1(){const e=V('ac_e').toLowerCase();if(!/\S+@\S+\.\S+/.test(e)){toast('Enter a valid email');return}load();if(S.users.find(x=>x.email===e)){toast('This email is already used');return}const u=S.users.find(x=>x.id===me.id);u.pend={email:e,code:gen()};mail(e,'Confirm your new TRADELINE email','Your code: '+u.pend.code);save();draw()}
 function ec2(){load();const u=S.users.find(x=>x.id===me.id);if(u.pend&&V('ac_k')===u.pend.code){u.email=u.pend.email;u.pend=null;save();toast('Email updated');draw()}else toast('That code is not correct')}

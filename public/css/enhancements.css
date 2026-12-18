@@ -4,3 +4,16 @@
 .tl-crm-chat-link{margin-left:8px}.tl-client-chat-modal{position:fixed;inset:16px;z-index:1100;max-width:none;width:auto;height:calc(100vh - 32px);background:var(--bg);border:1px solid var(--ln);border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.45);padding:14px}.tl-client-chat-modal .chat{max-width:none;height:calc(100% - 50px)}
 .tl-map-editor{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:10px 0}.tl-map-editor-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tl-map-editor-row input{flex:1;min-width:180px;margin:0}.tl-map-stops{display:flex;gap:8px;overflow-x:auto;padding:8px 0}.tl-map-stop{min-width:145px;border:1px solid var(--ln);border-radius:10px;padding:8px;background:var(--bg)}.tl-map-stop b{display:block}.tl-map-stop button{margin-top:6px}.tl-map-node{cursor:grab}.tl-map-node.dragging{cursor:grabbing}
 @media(max-width:700px){.chat.tl-expanded{inset:0;height:100vh;border-radius:0}.chat.tl-expanded.tl-with-history{grid-template-columns:220px minmax(0,1fr)}.tl-journal-card{min-width:82vw}}
+
+/* Account and onboarding surfaces */
+.tl-profile-nav{display:inline-flex;align-items:center;gap:8px;color:var(--fg)!important;font-weight:600}
+.tl-avatar{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#e9eaff;color:#5046c8;font-size:12px;font-weight:700;flex:none}
+.tl-avatar-large{width:52px;height:52px;font-size:20px}
+.tl-settings-head{display:flex;align-items:center;gap:14px;margin:28px 0 24px}
+.tl-credentials-overlay{position:fixed;inset:0;z-index:3000;background:rgba(15,18,30,.48);display:grid;place-items:center;padding:20px}
+.tl-credentials-card{width:min(100%,520px);background:var(--bg);color:var(--fg);border:1px solid var(--ln);border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.2)}
+.tl-credentials-card h2{font-size:25px;margin:8px 0}
+.tl-credential{display:grid;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:10px;border:1px solid var(--ln);border-radius:10px;padding:12px;margin:10px 0}
+.tl-credential span{font-size:12px;color:var(--mu)}.tl-credential b{overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:14px}
+.tl-credentials-card .big{width:100%;margin-top:12px;padding:12px 16px}
+@media(max-width:600px){.tl-credential{grid-template-columns:1fr auto}.tl-credential span{grid-column:1/-1}.tl-credentials-card{padding:20px}}

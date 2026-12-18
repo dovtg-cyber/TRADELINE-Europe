@@ -21,8 +21,9 @@
     if(!account)return;
     load();
     let user=S.users.find(item=>item.email===account.email);
-    if(!user){user={id:'server-'+account.id,email:account.email,name:account.name||account.email,role:'client',pw:null,ok:true};S.users.push(user)}
+    if(!user){user={id:'server-'+account.id,email:account.email,name:account.name||account.email,role:account.role||'client',pw:null,ok:true};S.users.push(user)}
     user.serverId=account.id;
+    user.role=account.role||'client';
     user.name=account.name||user.name;
     user.username=account.username||user.username||account.name;
     user.company=account.company??'';

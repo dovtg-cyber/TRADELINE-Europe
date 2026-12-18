@@ -1,5 +1,6 @@
 import json
 import os
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -76,6 +77,23 @@ class AccountOnboardingTests(unittest.TestCase):
         status, account = self.call("GET", "/api/account", token=token)
         self.assertEqual(status, 200)
         self.assertEqual(account["used"], 1)
+
+    def test_existing_database_gets_profile_columns(self):
+        path = os.path.join(self.tmp.name, "legacy.db")
+        legacy = sqlite3.connect(path)
+        legacy.executescript("""
+            CREATE TABLE visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL);
+            CREATE TABLE ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day));
+            CREATE TABLE accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL);
+            CREATE TABLE sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
+        """)
+        legacy.close()
+        migrated = server.Store(path=path)
+        uid = migrated.register("legacy_user", "legacy@example.com", "temporary-password", "legacy_user")
+        self.assertTrue(uid)
+        token, account = migrated.login("legacy_user", "temporary-password")
+        self.assertEqual(account["username"], "legacy_user")
+        self.assertEqual(account["company"], "")
 
     def test_username_is_required_and_unique(self):
         status, _ = self.call("POST", "/api/auth/register", {"email": "missing-name@example.com"})

@@ -31,6 +31,11 @@
     user.ok=true;
     save();
     signIn(user);
+    const token=sessionStorage.getItem('tl_server_token');
+    if(token)fetch(API+'/api/account',{headers:{Authorization:'Bearer '+token}}).then(r=>r.ok?r.json():null).then(data=>{
+      if(!data)return;load();const current=S.users.find(item=>item.id===user.id);
+      if(current){current.aiUsed=Number(data.used||0);current.company=data.company||current.company||'';current.website=data.website||current.website||'';current.context=data.context||current.context||'';save();if(me&&me.id===current.id)me=current}
+    }).catch(()=>{});
   }
 
   window.auth=async function(){

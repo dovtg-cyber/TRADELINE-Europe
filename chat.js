@@ -11,7 +11,7 @@ function csave(o){o.threads=o.threads.slice(0,30);o.threads.forEach(t=>{t.msgs=t
 const curT=o=>o.threads.find(t=>t.id===o.cur)||null;
 function vid(){let v=stGet('tlv');if(!v){v=rid()+rid()+rid();stSet('tlv',v)}return v}
 function aiPaid(){if(!me)return false;if(me.role==='admin')return true;return S.eng.some(e=>e.uid===me.id&&e.sid==='ai'&&e.st==='active'&&(e.until||0)>Date.now())}
-function aiUsed(){return Math.max(cdb().n,(me&&me.aiUsed)||0)}
+function aiUsed(){return me&&String(me.id).startsWith('server-')?Number(me.aiUsed||0):Math.max(cdb().n,(me&&me.aiUsed)||0)}
 const aiLeft=()=>Math.max(0,FREE-aiUsed());
 /* ---- the specification of the assistant ---- */
 const SYS=()=>`You are TRADELINE Legal Intelligence, the assistant of TRADELINE EUROPE, a trade-support company in Warsaw, Poland. You help entrepreneurs, importers, exporters and trade specialists with international trade (customs and duties, import and export requirements, documents, VAT and other taxes on cross-border operations, contracts and delivery terms, compliance, logistics) and with the company's services. Jurisdictions: the European Union and Poland first; say clearly when a question is outside them.

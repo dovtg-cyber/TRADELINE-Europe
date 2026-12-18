@@ -18,4 +18,4 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run test suite
-        run: python -m py_compile server.py && python -m unittest -v test_account_onboarding test_chat_server
+        run: node --check core.js && node --check public/js/server-integration.js && python -m py_compile server.py && python -m unittest -v test_account_onboarding test_chat_server

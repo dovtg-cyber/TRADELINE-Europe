@@ -42,14 +42,16 @@
   window.auth=async function(){
     load();
     const email=V('em').toLowerCase();
+    const username=V('nick').toLowerCase();
     const password=document.querySelector('#pw')?.value||'';
     if(mode==='up'&&!/^\S+@\S+\.\S+$/.test(email)){showError('Enter a valid email address.');return}
-    if(mode!=='up'&&!/^\S+@\S+\.\S+$/.test(email)&&!/^[a-z0-9_]{3,30}$/.test(email)){showError('Enter your email or generated username.');return}
+    if(mode==='up'&&!/^[a-z0-9._-]{3,30}$/.test(username)){showError('Choose a username with 3–30 letters, numbers, dots, underscores or hyphens.');return}
+    if(mode!=='up'&&!/^\S+@\S+\.\S+$/.test(email)&&!/^[a-z0-9._-]{3,30}$/.test(email)){showError('Enter your email or username.');return}
     if(mode!=='up'&&password.length<8){showError('Enter your password (at least 8 characters).');return}
     try{
       let result;
       if(mode==='up'){
-        result=await request('/api/auth/register',{email});
+        result=await request('/api/auth/register',{email,username});
       }else{
         result=await request('/api/auth/login',{email,password});
       }
@@ -67,9 +69,11 @@
       }
     }catch(error){
       if(error.code==='email_exists')showError('This email is already registered. Please sign in.');
-      else if(error.code==='invalid_credentials')showError('The email or password is incorrect.');
-      else if(error.code==='bad_request')showError('Check your name, email and password (at least 8 characters).');
-      else showError('The account service is temporarily unavailable. Please try again shortly.');
+      else if(error.code==='username_exists')showError('This username is already taken. Choose another one.');
+      else if(error.code==='invalid_credentials')showError('The email/username or password is incorrect.');
+      else if(error.code==='bad_request')showError(mode==='up'?'Check your email and username.':'Enter your email/username and password.');
+      else if(error.status===503)showError('The account service is starting or temporarily unavailable. Please try again in a moment.');
+      else showError('Could not create the account (HTTP '+(error.status||'network')+'). Please retry; your form has not been cleared.');
     }
   };
 

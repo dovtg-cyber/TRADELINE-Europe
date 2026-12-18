@@ -66,6 +66,7 @@ class Store:
             c.execute("CREATE TABLE IF NOT EXISTS ip(ip text,day text,n bigint NOT NULL,PRIMARY KEY(ip,day))")
             c.execute("CREATE TABLE IF NOT EXISTS accounts(id text PRIMARY KEY,email text UNIQUE NOT NULL,name text NOT NULL,password text NOT NULL,verified boolean NOT NULL DEFAULT true,created_at bigint NOT NULL,username text,company text,website text,context text)")
             c.execute("CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,user_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at bigint NOT NULL)")
+            for col in ("username text","company text","website text","context text"): c.execute("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS "+col)
         else:
             c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
             for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT")):
@@ -115,7 +116,7 @@ class Store:
     def account(self,token):
         if self.pg:
             with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
-        else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
+        else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
         return {"id":row[0],"email":row[1],"name":row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","verified":bool(row[3])} if row else None
     def logout(self,token):
         if self.pg:

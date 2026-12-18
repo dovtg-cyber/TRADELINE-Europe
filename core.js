@@ -124,12 +124,7 @@ function login(){
  <p id="er" class="sm" style="color:var(--bad)"></p>
  ${reg?'':'<p><a class="lk2" onclick="fp=null;go(\'forgot\')">Forgot your password?</a></p>'}`
 }
-async function auth(){load();const e=V('em').toLowerCase(),p=document.getElementById('pw').value,er=$('#er');if(!/\S+@\S+\.\S+/.test(e)||p.length<6){er.textContent='Enter a valid email and a password of at least 6 characters.';return}
- let u=S.users.find(x=>x.email===e);const hp=await h(p);
- if(mode==='up'){if(u){er.textContent='This email is already registered.';return}u={id:'u'+rid(),email:e,name:V('nm')||e,role:'client',pw:hp,ok:false,code:gen()};S.users.push(u);log('New account '+e)}
- else if(!u||u.pw!==hp){er.textContent='Wrong email or password.';return}
- if(!u.ok){u.code=gen();mail(e,'Your TRADELINE verification code','Your code: '+u.code);save();vemail=e;go('verify');return}
- save();signIn(u)}
+async function auth(){const er=$('#er');if(er)er.textContent='The secure account service is not connected. Please refresh the page or try again later.'}
 function signIn(u){me=u;ssSet('tlu',u.id);const a=after;after=null;ceid=null;if(a==='req')go('request');else if(a==='legal')go('legal');else if(a&&a.startsWith('fix:')){buyFixed(a.split(':')[1],0,true)}else go('app')}
 function verify(){const u=S.users.find(x=>x.email===vemail);if(!u)return login();
  return `<h1>Confirm your email</h1><p class="mu">Enter the 6-digit code sent to <b>${esc(u.email)}</b>.</p><label>Code</label><input id="vc" inputmode="numeric" maxlength="6" onkeydown="if(event.key==='Enter')vok()"><button onclick="vok()">Confirm</button> <button class="g" onclick="vres()">Send a new code</button><p id="er" class="sm" style="color:var(--bad)"></p>

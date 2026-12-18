@@ -49,7 +49,7 @@ function ssDel(k){delete mem['s_'+k];try{sessionStorage.removeItem(k)}catch(e){}
 function load(){try{const v=stGet(KEY);if(v){const o=JSON.parse(v);if(o&&o.users)S=o}}catch(e){}return S||null}
 function save(){if(!stSet(KEY,JSON.stringify(S))&&!save.w){save.w=1;toast('Your browser blocks storage: data is kept only until you close this page.')}}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3800)}
-const seed=()=>({users:[{id:'u0',email:'admin@tradeline.eu',name:'Owner',role:'admin',pw:null,ok:true}],requests:[],eng:[],notes:[],outbox:[],log:[],
+const seed=()=>({users:[],requests:[],eng:[],notes:[],outbox:[],log:[],
  posts:[{id:'p1',t:'Welcome to the TRADELINE journal',body:'This is the first article. Publish news and guides from the admin account, with images and links to other articles.',pub:true,ts:Date.now()}],req:'',mail:'dovtg@icloud.com',qr:null});
 const usr=id=>S.users.find(x=>x.id===id)||{email:'—',name:'—'};
 const log=m=>{S.log.unshift({ts:Date.now(),m});S.log=S.log.slice(0,80)};
@@ -69,7 +69,7 @@ async function h(s){const t='tl|'+s;try{if(window.crypto&&crypto.subtle){const b
 const idb={db:null,open(){return new Promise(r=>{const t=setTimeout(()=>r(0),1500);try{const q=indexedDB.open('tlf',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{clearTimeout(t);this.db=q.result;r(1)};q.onerror=()=>{clearTimeout(t);r(0)}}catch(e){clearTimeout(t);r(0)}})},
  put(id,b){return new Promise(r=>{try{const t=this.db.transaction('f','readwrite');t.objectStore('f').put(b,id);t.oncomplete=()=>r(1);t.onerror=()=>r(0)}catch(e){r(0)}})},
  get(id){return new Promise(r=>{try{const q=this.db.transaction('f').objectStore('f').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}};
-async function boot(){addEventListener('error',e=>toast('Error: '+(e.message||'unknown')));addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||'unknown')));stSet('tl_t','1');await idb.open();if(!load()){S=seed();S.users[0].pw=await h('Admin#2026');save()}
+async function boot(){addEventListener('error',e=>toast('Error: '+(e.message||'unknown')));addEventListener('unhandledrejection',e=>toast('Error: '+((e.reason&&e.reason.message)||'unknown')));stSet('tl_t','1');await idb.open();if(!load()){S=seed();save()}
  try{const u=ssGet('tlu');if(u)me=S.users.find(x=>x.id===u)||null}catch(e){}
  $('#cities').innerHTML=Object.keys(CITY).map(c=>`<option value="${c}">`).join('');route=location.hash.slice(1);draw()}
 const go=r=>{if(location.hash.slice(1)===r){route=r;draw()}else location.hash=r};

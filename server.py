@@ -68,6 +68,9 @@ class Store:
             c.execute("CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY,user_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at bigint NOT NULL)")
         else:
             c.executescript("CREATE TABLE IF NOT EXISTS visitor(id TEXT PRIMARY KEY,n INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ip(ip TEXT,day TEXT,n INTEGER NOT NULL,PRIMARY KEY(ip,day)); CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,verified INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,username TEXT,company TEXT,website TEXT,context TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);")
+            for col,typ in (("username","TEXT"),("company","TEXT"),("website","TEXT"),("context","TEXT")):
+                try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
+                except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
     def register(self,name,email,password,username):
         uid=secrets.token_urlsafe(18);now=int(time.time())
         try:

@@ -78,6 +78,13 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(account["used"], 1)
 
+    def test_admin_is_bootstrapped_from_server_credentials(self):
+        self.store.bootstrap_admin("owner@example.com", "use-a-long-production-secret")
+        token, account = self.store.login("owner@example.com", "use-a-long-production-secret")
+        self.assertTrue(token)
+        self.assertEqual(account["role"], "admin")
+        self.assertNotEqual(account["password"] if "password" in account else "", "use-a-long-production-secret")
+
     def test_existing_database_gets_profile_columns(self):
         path = os.path.join(self.tmp.name, "legacy.db")
         legacy = sqlite3.connect(path)

@@ -11,7 +11,7 @@ function csave(o){o.threads=o.threads.slice(0,30);o.threads.forEach(t=>{t.msgs=t
 const curT=o=>o.threads.find(t=>t.id===o.cur)||null;
 function vid(){let v=stGet('tlv');if(!v){v=rid()+rid()+rid();stSet('tlv',v)}return v}
 function aiPaid(){if(!me)return false;if(me.role==='admin')return true;return S.eng.some(e=>e.uid===me.id&&e.sid==='ai'&&e.st==='active'&&(e.until||0)>Date.now())}
-function aiUsed(){return Math.max(cdb().n,(me&&me.aiUsed)||0)}
+function aiUsed(){return me&&me.serverId?Number(me.aiUsed||0):Math.max(cdb().n,(me&&me.aiUsed)||0)}
 const aiLeft=()=>Math.max(0,FREE-aiUsed());
 /* ---- the specification of the assistant ---- */
 const SYS=()=>`You are TRADELINE Legal Intelligence, the assistant of TRADELINE EUROPE, a trade-support company in Warsaw, Poland. You help entrepreneurs, importers, exporters and trade specialists with international trade (customs and duties, import and export requirements, documents, VAT and other taxes on cross-border operations, contracts and delivery terms, compliance, logistics) and with the company's services. Jurisdictions: the European Union and Poland first; say clearly when a question is outside them.
@@ -24,7 +24,7 @@ Evidence first:
 Style: reply in the user's language; be concise and structured (short paragraphs or bullet lists), about 200 words unless asked for more.
 Company services and prices: ${SVC.map(s=>s.t+' ('+prc(s)+')').join('; ')}.`;
 async function askAI(all,onPart,signal){let msgs=all.filter(m=>!m.err).slice(-12).map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
- if(CFG.chatApi){const r=await fetch(CFG.chatApi.replace(/\/$/,'')+'/api/chat',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs,visitor:vid(),email:me?me.email:''})});let j={};try{j=await r.json()}catch(e){}if(r.status===429)return{err:'limit'};if(!r.ok||!j.reply)return{err:'server'};return{text:j.reply}}
+ if(CFG.chatApi){const headers={'Content-Type':'application/json'};const token=sessionStorage.getItem('tl_server_token');if(token)headers.Authorization='Bearer '+token;const r=await fetch(CFG.chatApi.replace(/\/$/,'')+'/api/chat',{method:'POST',signal,headers,body:JSON.stringify({messages:msgs,visitor:vid(),email:me?me.email:''})});let j={};try{j=await r.json()}catch(e){}if(r.status===429)return{err:'limit'};if(!r.ok||!j.reply)return{err:'server'};return{text:j.reply,used:j.used,left:j.left}}
  try{const s=window.claude?await window.claude.use('sample'):null;if(s){const turns=msgs.map((m,i)=>i===0?{role:'user',content:SYS()+'\n\nThe conversation starts now. User: '+m.content}:m);const o=await s(turns,{modelTier:'quick',signal,onText:x=>{if(onPart)onPart(x.text)}});return{text:o.text}}}catch(e){return{err:(e&&e.code)||'error',partial:e&&e.text}}
  return{text:DEMO,demo:true}}
 const ERR={limit:'The free limit is reached.',not_granted:'You declined to let the assistant use your Claude account. Send again and allow it to continue.',rate_limited:'Too many requests. Please wait a moment.',aborted:'Stopped.',cancelled:'Stopped.',server:'The assistant is unavailable right now. Please try again.'};
@@ -61,6 +61,6 @@ async function chatSend(t){if(chatBusy)return;const inp=document.getElementById(
  let r;try{r=await askAI(hist,x=>{const l=document.getElementById('live');if(l){l.innerHTML=md(x);chatScroll()}},chatCtl.signal)}catch(e){r={err:e&&e.name==='AbortError'?'aborted':'server'}}
  chatBusy=false;chatCtl=null;const o2=cdb(),t2=o2.threads.find(x=>x.id===tid);if(!t2){chatRefresh();return}
  if(r.text){t2.msgs.push({role:'assistant',content:r.text});
-  if(!r.demo&&!aiPaid()){const used=Math.max(o2.n,(me&&me.aiUsed)||0)+1;o2.n=used;if(me){load();const u=S.users.find(x=>x.id===me.id);if(u){u.aiUsed=used;save()}}}}
+  if(!r.demo&&!aiPaid()){const used=Number.isFinite(r.used)?r.used:Math.max(o2.n,(me&&me.aiUsed)||0)+1;o2.n=used;if(me){load();const u=S.users.find(x=>x.id===me.id);if(u){u.aiUsed=used;save()}}}}
  else t2.msgs.push({role:'assistant',content:ERR[r.err]||ERR.server,err:true});
  csave(o2);chatRefresh()}

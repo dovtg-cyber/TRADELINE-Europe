@@ -24,9 +24,11 @@ services:
         value: https://tradeline-europe-u7gw.onrender.com
       - key: DB_PATH
         value: /tmp/tradeline.db
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+      - key: LLM_PROVIDER
+        value: free
       - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
         sync: false

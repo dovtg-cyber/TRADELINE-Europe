@@ -46,7 +46,6 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertEqual(created["username"], "new_client")
         self.assertNotIn("password", created)
-        self.assertNotIn("password", created)
         self.assertEqual(created["account"]["email"], "new-client@example.com")
         token = created["token"]
         login_status, logged_in = self.call("POST", "/api/auth/login", {

@@ -151,7 +151,7 @@ class AccountOnboardingTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(error["error"], "password_policy")
 
-    def test_company_requires_public_source_but_individual_does_not):
+    def test_company_requires_public_source_but_individual_does_not(self):
         status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com", "username": "person_123", "password": "ClientPassword2026"})
         self.assertEqual(status, 201)
         token = created["token"]

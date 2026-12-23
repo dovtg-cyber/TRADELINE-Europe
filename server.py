@@ -284,7 +284,7 @@ def make_handler(c,store):
                 except ValueError as exc:return self.send_json(409,{"error":str(exc)})
                 token,account=store.login(email,password)
                 if not token:return self.send_json(500,{"error":"account_creation_failed"})
-                return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
+                return self.send_json(201,{"ok":True,"token":token,"username":username,"account":account})
             if self.path=="/api/account/profile":
                 username=str(body.get("username","")).strip().lower()
                 company=str(body.get("company","")).strip()

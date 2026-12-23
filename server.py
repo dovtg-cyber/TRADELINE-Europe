@@ -146,7 +146,7 @@ class Store:
         if self.pg:
             with self.conn() as c:row=c.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context,a.role FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=%s AND s.expires_at>%s",(token,int(time.time()))).fetchone()
         else:row=self.db.execute("SELECT a.id,a.email,a.name,a.verified,a.username,a.company,a.website,a.context,a.role FROM accounts a JOIN sessions s ON s.user_id=a.id WHERE s.token=? AND s.expires_at>?",(token,int(time.time()))).fetchone()
-        return {"id":row[0],"email":row[1],"name":row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","role":row[8] or "client","verified":bool(row[3])} if row else None
+        return {"id":row[0],"email":row[1],"name":row[5] or row[4] or row[2],"username":row[4] or row[2],"company":row[5] or "","website":row[6] or "","context":row[7] or "","role":row[8] or "client","verified":bool(row[3])} if row else None
     def logout(self,token):
         if self.pg:
             with self.conn() as c:c.execute("DELETE FROM sessions WHERE token=%s",(token,))

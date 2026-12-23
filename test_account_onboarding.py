@@ -42,14 +42,14 @@ class AccountOnboardingTests(unittest.TestCase):
             return exc.code, json.loads(exc.read())
 
     def test_registration_profile_and_account_quota(self):
-        status, created = self.call("POST", "/api/auth/register", {"email": "new-client@example.com", "username": "new_client"})
+        status, created = self.call("POST", "/api/auth/register", {"email": "new-client@example.com", "username": "new_client", "password": "ClientPassword2026"})
         self.assertEqual(status, 201)
         self.assertEqual(created["username"], "new_client")
-        self.assertTrue(created["password"])
+        self.assertNotIn("password", created)
         self.assertEqual(created["account"]["email"], "new-client@example.com")
         token = created["token"]
         login_status, logged_in = self.call("POST", "/api/auth/login", {
-            "email": created["username"], "password": created["password"]
+            "email": created["username"], "password": "ClientPassword2026"
         })
         self.assertEqual(login_status, 200)
         self.assertTrue(logged_in["token"])
@@ -106,17 +106,53 @@ class AccountOnboardingTests(unittest.TestCase):
         status, _ = self.call("POST", "/api/auth/register", {"email": "missing-name@example.com"})
         self.assertEqual(status, 400)
         status, _ = self.call("POST", "/api/auth/register", {
-            "email": "first@example.com", "username": "shared_nick"
+            "email": "first@example.com", "username": "shared_nick", "password": "ClientPassword2026"
         })
         self.assertEqual(status, 201)
         status, error = self.call("POST", "/api/auth/register", {
-            "email": "second@example.com", "username": "shared_nick"
+            "email": "second@example.com", "username": "shared_nick", "password": "ClientPassword2026"
         })
         self.assertEqual(status, 409)
         self.assertEqual(error["error"], "username_exists")
 
-    def test_company_requires_public_source_but_individual_does_not(self):
-        status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com", "username": "person_123"})
+    def test_password_change_and_admin_reset(self):
+        status, created = self.call("POST", "/api/auth/register", {
+            "email": "pw-client@example.com", "username": "pw_client", "password": "InitialPassword2026"
+        })
+        self.assertEqual(status, 201)
+        token = created["token"]
+        status, changed = self.call("POST", "/api/account/password", {
+            "current_password": "InitialPassword2026", "new_password": "ChangedPassword2026"
+        }, token)
+        self.assertEqual(status, 200)
+        status, login = self.call("POST", "/api/auth/login", {
+            "email": "pw_client", "password": "ChangedPassword2026"
+        })
+        self.assertEqual(status, 200)
+        self.store.bootstrap_admin("admin1@tradeline.eu", "6143277", "admin1")
+        admin_token, admin = self.store.login("admin1", "6143277")
+        self.assertEqual(admin["role"], "admin")
+        status, accounts = self.call("GET", "/api/admin/accounts", token=admin_token)
+        self.assertEqual(status, 200)
+        client_id = next(x["id"] for x in accounts["accounts"] if x["username"] == "pw_client")
+        status, reset = self.call("POST", "/api/admin/accounts/reset-password", {
+            "user_id": client_id, "new_password": "SupportReset2026"
+        }, admin_token)
+        self.assertEqual(status, 200)
+        status, login = self.call("POST", "/api/auth/login", {
+            "email": "pw_client", "password": "SupportReset2026"
+        })
+        self.assertEqual(status, 200)
+
+    def test_registration_requires_user_password(self):
+        status, error = self.call("POST", "/api/auth/register", {
+            "email": "missing-password@example.com", "username": "missing_pw"
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(error["error"], "password_policy")
+
+    def test_company_requires_public_source_but_individual_does_not):
+        status, created = self.call("POST", "/api/auth/register", {"email": "person@example.com", "username": "person_123", "password": "ClientPassword2026"})
         self.assertEqual(status, 201)
         token = created["token"]
         status, _ = self.call("POST", "/api/account/profile", {

@@ -47,36 +47,74 @@
     const password=document.querySelector('#pw')?.value||'';
     if(mode==='up'&&!/^\S+@\S+\.\S+$/.test(email)){showError('Enter a valid email address.');return}
     if(mode==='up'&&!/^[a-z0-9._-]{3,30}$/.test(username)){showError('Choose a username with 3–30 letters, numbers, dots, underscores or hyphens.');return}
+    if(mode==='up'&&password.length<8){showError('Choose a password with at least 8 characters.');return}
+    if(mode==='up'&&password!==(document.querySelector('#pw2')?.value||'')){showError('The passwords do not match.');return}
     if(mode!=='up'&&!/^\S+@\S+\.\S+$/.test(email)&&!/^[a-z0-9._-]{3,30}$/.test(email)){showError('Enter your email or username.');return}
     if(mode!=='up'&&password.length<8){showError('Enter your password (at least 8 characters).');return}
     try{
       let result;
       if(mode==='up'){
-        result=await request('/api/auth/register',{email,username});
+        result=await request('/api/auth/register',{email,username,password});
       }else{
         result=await request('/api/auth/login',{email,password});
       }
       if(result.token)sessionStorage.setItem('tl_server_token',result.token);
       sessionStorage.setItem('tl_server_email',email);
       syncAccount(result.account);
-      if(mode==='up'&&result.username&&result.password){
+      if(mode==='up'&&result.username){
         const safe=value=>String(value).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         const layer=document.createElement('div');layer.className='tl-credentials-overlay';
-        layer.innerHTML=`<div class="tl-credentials-card"><div class="eb">Account created</div><h2>Your login details</h2><p class="mu sm">Save these details now. The generated password is shown only once.</p><div class="tl-credential"><span>Username</span><b>${safe(result.username)}</b><button type="button" class="g" data-copy-user>Copy</button></div><div class="tl-credential"><span>Password</span><b>${safe(result.password)}</b><button type="button" class="g" data-copy-pass>Copy</button></div><p class="sm mu">Keep the password in a password manager. You can use it to sign in next time.</p><button type="button" class="big" data-continue>Continue to company profile</button></div>`;
+        layer.innerHTML=`<div class="tl-credentials-card"><div class="eb">Account created</div><h2>Your login details</h2><p class="mu sm">Your account is ready. Save your chosen password in a password manager.</p><div class="tl-credential"><span>Username</span><b>${safe(result.username)}</b><button type="button" class="g" data-copy-user>Copy</button></div><div class="tl-credential"><span>Password</span><b>${safe(password)}</b><button type="button" class="g" data-copy-pass>Copy</button></div><p class="sm mu">Keep the password in a password manager. You can use it to sign in next time.</p><button type="button" class="big" data-continue>Continue to company profile</button></div>`;
         document.body.appendChild(layer);
         layer.querySelector('[data-copy-user]').onclick=()=>navigator.clipboard?.writeText(result.username);
-        layer.querySelector('[data-copy-pass]').onclick=()=>navigator.clipboard?.writeText(result.password);
+        layer.querySelector('[data-copy-pass]').onclick=()=>navigator.clipboard?.writeText(password);
         layer.querySelector('[data-continue]').onclick=()=>{layer.remove();go('account')};
       }
     }catch(error){
       if(error.code==='email_exists')showError('This email is already registered. Please sign in.');
       else if(error.code==='username_exists')showError('This username is already taken. Choose another one.');
       else if(error.code==='invalid_credentials')showError('The email/username or password is incorrect.');
-      else if(error.code==='bad_request')showError(mode==='up'?'Check your email and username.':'Enter your email/username and password.');
+      else if(error.code==='password_policy')showError('Password must contain at least 8 characters.');
+      else if(error.code==='bad_request')showError(mode==='up'?'Check your email, username and password.':'Enter your email/username and password.');
       else if(error.status===503)showError('The account service is starting or temporarily unavailable. Please try again in a moment.');
       else showError('Could not create the account (HTTP '+(error.status||'network')+'). Please retry; your form has not been cleared.');
     }
   };
+
+
+  window.savePassword=async function(){
+    const current=document.querySelector('#ac_o')?.value||'';
+    const next=document.querySelector('#ac_pw1')?.value||'';
+    const repeat=document.querySelector('#ac_pw2')?.value||'';
+    if(next.length<8){toast('New password must contain at least 8 characters.');return}
+    if(next!==repeat){toast('The new passwords do not match.');return}
+    try{await request('/api/account/password',{current_password:current,new_password:next},true);
+      ['ac_o','ac_pw1','ac_pw2'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+      toast('Password changed successfully.');
+    }catch(error){toast(error.code==='invalid_current_password'?'Current password is incorrect.':error.code==='unauthorized'?'Please sign in again.':'Could not change password. Please try again.')}
+  };
+  window.tlResetAccountPassword=async function(userId){
+    const next=prompt('Enter a new temporary password for this account (at least 8 characters).');
+    if(next===null)return;
+    if(next.length<8){toast('Password must contain at least 8 characters.');return}
+    try{await request('/api/admin/accounts/reset-password',{user_id:userId,new_password:next},true);
+      toast('Password reset. The user has been signed out on other devices. Give the new password to the verified account owner.');
+    }catch(error){toast(error.code==='forbidden'?'Administrator access required.':'Could not reset this password.');}
+  };
+  async function loadAdminAccounts(){
+    const root=document.querySelector('#tl-admin-accounts');if(!root||root.dataset.loaded==='1')return;
+    root.dataset.loaded='1';root.innerHTML='<p class="mu">Loading accounts…</p>';
+    try{
+      const data=await fetch(API+'/api/admin/accounts',{headers:{Authorization:'Bearer '+sessionStorage.getItem('tl_server_token')}});
+      const payload=await data.json();if(!data.ok)throw new Error(payload.error||'request_failed');
+      root.innerHTML='<p class="mu sm">Passwords are never displayed or retrievable. Use Reset password to issue a new one after verifying the customer.</p>'+
+      '<div class="sc"><table><thead><tr><th>Account</th><th>Username</th><th>Company</th><th>Role</th><th>Action</th></tr></thead><tbody>'+
+      (payload.accounts||[]).map(a=>'<tr><td><b>'+String(a.name||a.email).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><br><span class="sm mu">'+String(a.email).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</span></td><td>'+String(a.username||'—')+'</td><td>'+String(a.company||'—')+'</td><td>'+String(a.role||'client')+'</td><td>'+(a.role==='admin'?'—':'<button class="g" type="button" onclick="tlResetAccountPassword(\''+a.id+'\')">Reset password</button>')+'</td></tr>').join('')+
+      '</tbody></table></div>';
+    }catch(error){root.innerHTML='<p style="color:var(--bad)">Could not load accounts. Please sign in with the administrator account again.</p>'}
+  }
+  const adminObserver=new MutationObserver(()=>loadAdminAccounts());
+  if(document.documentElement)adminObserver.observe(document.documentElement,{childList:true,subtree:true});
 
   window.saveProf=async function(){
     const username=V('ac_n'),company=V('ac_c'),website=V('ac_w'),context=V('ac_ctx');

@@ -74,22 +74,22 @@ class Store:
                 try:c.execute("SELECT "+col+" FROM accounts LIMIT 0")
                 except sqlite3.OperationalError:c.execute("ALTER TABLE accounts ADD COLUMN "+col+" "+typ)
             c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username_unique ON accounts(username) WHERE username IS NOT NULL")
-    def bootstrap_admin(self,email,password):
-        email=(email or "").strip().lower();password=password or ""
-        if not email and not password:return
-        if not EMAIL.match(email) or len(password)<16:raise ValueError("Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD of at least 16 characters")
+    def bootstrap_admin(self,email,password,username="admin1"):
+        email=(email or "admin1@tradeline.eu").strip().lower();password=password or "";username=(username or "admin1").strip().lower()
+        if not password:return
+        if not EMAIL.match(email) or not re.fullmatch(r"[a-z0-9._-]{3,30}",username) or len(password)<7:raise ValueError("Set a valid ADMIN_EMAIL, ADMIN_USERNAME and ADMIN_PASSWORD (minimum 7 characters)")
         now=int(time.time())
         if self.pg:
             with self.conn() as c:
-                row=c.execute("SELECT id FROM accounts WHERE lower(email)=lower(%s)",(email,)).fetchone()
-                if row:c.execute("UPDATE accounts SET name='Owner',password=%s,verified=true,role='admin' WHERE id=%s",(password_hash(password),row[0]))
-                else:c.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,role) VALUES(%s,%s,'Owner',%s,true,%s,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now))
+                row=c.execute("SELECT id FROM accounts WHERE lower(email)=lower(%s) OR lower(username)=lower(%s) ORDER BY CASE WHEN lower(username)=lower(%s) THEN 0 ELSE 1 END LIMIT 1",(email,username,username)).fetchone()
+                if row:c.execute("UPDATE accounts SET email=%s,username=%s,name='TRADELINE Admin',password=%s,verified=true,role='admin' WHERE id=%s",(email,username,password_hash(password),row[0]))
+                else:c.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username,role) VALUES(%s,%s,'TRADELINE Admin',%s,true,%s,%s,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now,username))
         else:
-            row=self.db.execute("SELECT id FROM accounts WHERE lower(email)=lower(?)",(email,)).fetchone()
+            row=self.db.execute("SELECT id FROM accounts WHERE lower(email)=lower(?) OR lower(username)=lower(?) ORDER BY CASE WHEN lower(username)=lower(?) THEN 0 ELSE 1 END LIMIT 1",(email,username,username)).fetchone()
             if row:
-                with self.lock:self.db.execute("UPDATE accounts SET name='Owner',password=?,verified=1,role='admin' WHERE id=?",(password_hash(password),row[0]));self.db.commit()
+                with self.lock:self.db.execute("UPDATE accounts SET email=?,username=?,name='TRADELINE Admin',password=?,verified=1,role='admin' WHERE id=?",(email,username,password_hash(password),row[0]));self.db.commit()
             else:
-                with self.lock:self.db.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,role) VALUES(?,?, 'Owner',?,1,?,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now));self.db.commit()
+                with self.lock:self.db.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username,role) VALUES(?,?, 'TRADELINE Admin',?,1,?,?,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now,username));self.db.commit()
 
     def username_exists(self,username,exclude_id=None):
         if self.pg:
@@ -100,6 +100,37 @@ class Store:
         q="SELECT 1 FROM accounts WHERE lower(username)=lower(?)";args=[username]
         if exclude_id:q+=" AND id<>?";args.append(exclude_id)
         return self.db.execute(q,tuple(args)).fetchone() is not None
+
+    def change_password(self,token,current_password,new_password):
+        account=self.account(token)
+        if not account:return "unauthorized"
+        if self.pg:
+            with self.conn() as c:row=c.execute("SELECT password FROM accounts WHERE id=%s",(account["id"],)).fetchone()
+        else:row=self.db.execute("SELECT password FROM accounts WHERE id=?",(account["id"],)).fetchone()
+        if not row or not secrets.compare_digest(row[0],password_hash(current_password)):return "invalid_current_password"
+        if self.pg:
+            with self.conn() as c:c.execute("UPDATE accounts SET password=%s WHERE id=%s",(password_hash(new_password),account["id"]))
+        else:
+            with self.lock:self.db.execute("UPDATE accounts SET password=? WHERE id=?",(password_hash(new_password),account["id"]));self.db.commit()
+        return "ok"
+
+    def admin_accounts(self):
+        if self.pg:
+            with self.conn() as c:rows=c.execute("SELECT id,email,name,username,company,role,created_at FROM accounts ORDER BY created_at DESC").fetchall()
+        else:rows=self.db.execute("SELECT id,email,name,username,company,role,created_at FROM accounts ORDER BY created_at DESC").fetchall()
+        return [{"id":r[0],"email":r[1],"name":r[2],"username":r[3] or "","company":r[4] or "","role":r[5],"created_at":r[6]} for r in rows]
+
+    def admin_reset_password(self,user_id,new_password):
+        if self.pg:
+            with self.conn() as c:
+                cur=c.execute("UPDATE accounts SET password=%s WHERE id=%s AND role<>'admin'",(password_hash(new_password),user_id))
+                if cur.rowcount:c.execute("DELETE FROM sessions WHERE user_id=%s",(user_id,))
+                return cur.rowcount>0
+        with self.lock:
+            cur=self.db.execute("UPDATE accounts SET password=? WHERE id=? AND role<>'admin'",(password_hash(new_password),user_id))
+            if cur.rowcount:self.db.execute("DELETE FROM sessions WHERE user_id=?",(user_id,))
+            self.db.commit()
+            return cur.rowcount>0
 
     def register(self,name,email,password,username):
         uid=secrets.token_urlsafe(18);now=int(time.time())
@@ -247,12 +278,13 @@ def make_handler(c,store):
                 username=str(body.get("username","")).strip().lower()
                 if not EMAIL.match(email) or not re.fullmatch(r"[a-z0-9._-]{3,30}",username):return self.send_json(400,{"error":"bad_request"})
                 if store.username_exists(username):return self.send_json(409,{"error":"username_exists"})
-                password=secrets.token_urlsafe(15)
+                password=str(body.get("password",""))
+                if len(password)<8 or len(password)>256:return self.send_json(400,{"error":"password_policy"})
                 try:store.register(username,email,password,username)
                 except ValueError as exc:return self.send_json(409,{"error":str(exc)})
                 token,account=store.login(email,password)
                 if not token:return self.send_json(500,{"error":"account_creation_failed"})
-                return self.send_json(201,{"ok":True,"token":token,"username":username,"password":password,"account":account})
+                return self.send_json(201,{"ok":True,"token":token,"username":username,"account":account})
             if self.path=="/api/account/profile":
                 username=str(body.get("username","")).strip().lower()
                 company=str(body.get("company","")).strip()
@@ -268,6 +300,24 @@ def make_handler(c,store):
                 email=str(body.get("email","")).strip().lower();password=str(body.get("password",""));token,account=store.login(email,password)
                 if not token:return self.send_json(401,{"error":"invalid_credentials"})
                 return self.send_json(200,{"ok":True,"token":token,"account":account})
+            if self.path=="/api/account/password":
+                current=str(body.get("current_password",""));new=str(body.get("new_password",""))
+                if len(new)<8 or len(new)>256:return self.send_json(400,{"error":"password_policy"})
+                result=store.change_password(self.token(),current,new)
+                if result=="unauthorized":return self.send_json(401,{"error":"unauthorized"})
+                if result!="ok":return self.send_json(400,{"error":result})
+                return self.send_json(200,{"ok":True})
+            if self.path=="/api/admin/accounts":
+                admin=store.account(self.token())
+                if not admin or admin["role"]!="admin":return self.send_json(403,{"error":"forbidden"})
+                return self.send_json(200,{"accounts":store.admin_accounts()})
+            if self.path=="/api/admin/accounts/reset-password":
+                admin=store.account(self.token())
+                if not admin or admin["role"]!="admin":return self.send_json(403,{"error":"forbidden"})
+                user_id=str(body.get("user_id",""));new=str(body.get("new_password",""))
+                if len(new)<8 or len(new)>256:return self.send_json(400,{"error":"password_policy"})
+                if not store.admin_reset_password(user_id,new):return self.send_json(404,{"error":"account_not_found"})
+                return self.send_json(200,{"ok":True,"sessions_revoked":True})
             if self.path=="/api/auth/logout":store.logout(self.token());return self.send_json(200,{"ok":True})
             if self.path in ("/api/auth/forgot","/api/auth/reset"):return self.send_json(501,{"error":"email_disabled"})
             if self.path=="/api/chat":
@@ -289,7 +339,7 @@ def make_handler(c,store):
 
 def make_server(c=None,host="0.0.0.0"):
     c=c or cfg();store=Store(c["database_url"],c["db"])
-    store.bootstrap_admin(os.environ.get("ADMIN_EMAIL",""),os.environ.get("ADMIN_PASSWORD",""))
+    store.bootstrap_admin(os.environ.get("ADMIN_EMAIL","admin1@tradeline.eu"),os.environ.get("ADMIN_PASSWORD",""),os.environ.get("ADMIN_USERNAME","admin1"))
     return ThreadingHTTPServer((host,c["port"]),make_handler(c,store))
 
 if __name__=="__main__":

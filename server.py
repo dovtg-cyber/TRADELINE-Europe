@@ -82,12 +82,17 @@ class Store:
         if self.pg:
             with self.conn() as c:
                 row=c.execute("SELECT id FROM accounts WHERE lower(email)=lower(%s) OR lower(username)=lower(%s) ORDER BY CASE WHEN lower(username)=lower(%s) THEN 0 ELSE 1 END LIMIT 1",(email,username,username)).fetchone()
-                if row:c.execute("UPDATE accounts SET email=%s,username=%s,name='TRADELINE Admin',verified=true,role='admin' WHERE id=%s",(email,username,row[0]))
+                if row:
+                    if os.environ.get("ADMIN_FORCE_PASSWORD_RESET","").lower()=="true":c.execute("UPDATE accounts SET email=%s,username=%s,name='TRADELINE Admin',verified=true,role='admin',password=%s WHERE id=%s",(email,username,password_hash(password),row[0]))
+                    else:c.execute("UPDATE accounts SET email=%s,username=%s,name='TRADELINE Admin',verified=true,role='admin' WHERE id=%s",(email,username,row[0]))
                 else:c.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username,role) VALUES(%s,%s,'TRADELINE Admin',%s,true,%s,%s,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now,username))
         else:
             row=self.db.execute("SELECT id FROM accounts WHERE lower(email)=lower(?) OR lower(username)=lower(?) ORDER BY CASE WHEN lower(username)=lower(?) THEN 0 ELSE 1 END LIMIT 1",(email,username,username)).fetchone()
             if row:
-                with self.lock:self.db.execute("UPDATE accounts SET email=?,username=?,name='TRADELINE Admin',verified=1,role='admin' WHERE id=?",(email,username,row[0]));self.db.commit()
+                with self.lock:
+                    if os.environ.get("ADMIN_FORCE_PASSWORD_RESET","").lower()=="true":self.db.execute("UPDATE accounts SET email=?,username=?,name='TRADELINE Admin',verified=1,role='admin',password=? WHERE id=?",(email,username,password_hash(password),row[0]))
+                    else:self.db.execute("UPDATE accounts SET email=?,username=?,name='TRADELINE Admin',verified=1,role='admin' WHERE id=?",(email,username,row[0]))
+                    self.db.commit()
             else:
                 with self.lock:self.db.execute("INSERT INTO accounts(id,email,name,password,verified,created_at,username,role) VALUES(?,?, 'TRADELINE Admin',?,1,?,?,'admin')",(secrets.token_urlsafe(18),email,password_hash(password),now,username));self.db.commit()
 

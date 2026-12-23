@@ -117,9 +117,9 @@ class Store:
         account=self.account(token)
         if not account:return None
         if self.pg:
-            with self.conn() as c:c.execute("UPDATE accounts SET username=%s,name=%s,company=%s,website=%s,context=%s WHERE id=%s",(username,username,company,website,context,account["id"]))
+            with self.conn() as c:c.execute("UPDATE accounts SET username=%s,name=%s,company=%s,website=%s,context=%s WHERE id=%s",(username,company or username,company,website,context,account["id"]))
         else:
-            with self.lock:self.db.execute("UPDATE accounts SET username=?,name=?,company=?,website=?,context=? WHERE id=?",(username,username,company,website,context,account["id"]));self.db.commit()
+            with self.lock:self.db.execute("UPDATE accounts SET username=?,name=?,company=?,website=?,context=? WHERE id=?",(username,company or username,company,website,context,account["id"]));self.db.commit()
         return self.account(token)
         uid=secrets.token_urlsafe(18);now=int(time.time())
         try:

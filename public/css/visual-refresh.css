@@ -169,3 +169,10 @@ body{background:#071321;color:#edf2f6}
 .hero .tl-route-tooltip[hidden]{display:none}
 .hero .tl-route-tooltip strong{display:block;color:#dfbd78;font-size:12px;font-weight:650;letter-spacing:.08em}
 .hero .tl-route-tooltip span{display:block;margin-top:3px;color:#d8b66f;font-size:11px;letter-spacing:.035em}
+
+
+/* The interactive trail is the only route graphic: hide all static arcs and origin markers. */
+#tl-hero-routes>g:nth-of-type(4),
+#tl-hero-routes>g:nth-of-type(6){display:none!important}
+#tl-hero-routes #tl-active-route{stroke-dasharray:none!important;animation:none!important}
+#tl-hero-routes #tl-active-glow{animation:none!important}

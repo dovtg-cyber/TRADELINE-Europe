@@ -209,3 +209,17 @@ body{background:#071321;color:#edf2f6}
 }
 .hero .tl-route-tooltip strong{font-size:10px!important;font-weight:550!important;letter-spacing:.07em!important;color:rgba(216,182,111,.86)!important}
 .hero .tl-route-tooltip span{font-size:9px!important;letter-spacing:.05em!important;color:rgba(216,182,111,.72)!important}
+
+/* Keep the interactive route completely out of the AI assistant's working area. */
+.hero.tl-chat-active #tl-hero-routes #tl-active-route,
+.hero.tl-chat-active #tl-hero-routes #tl-active-glow,
+.hero.tl-chat-active #tl-hero-routes .tl-capitals,
+.hero.tl-chat-active .tl-route-tooltip{opacity:0!important;visibility:hidden!important}
+.hero.tl-chat-active .tl-route-tooltip{display:none!important}
+.hero .tl-route-tooltip{
+ min-width:0!important;max-width:none!important;width:max-content!important;
+ padding:5px 8px!important;border:1px solid rgba(216,182,111,.15)!important;
+ background:rgba(7,19,32,.58)!important;box-shadow:none!important;
+ color:rgba(216,182,111,.78)!important;font-size:10px!important;
+ letter-spacing:.04em!important;line-height:1.2!important;
+}

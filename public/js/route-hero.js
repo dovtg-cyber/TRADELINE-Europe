@@ -40,15 +40,18 @@
    return {x:Math.max(0,Math.min(1000,(e.clientX-r.left-ox)/scale)),y:Math.max(0,Math.min(560,(e.clientY-r.top-oy)/scale)),clientX:e.clientX,clientY:e.clientY,rect:r};
   }
   function mapPoint(x,y){return {lat:72-y/560*42,lon:-20+x/1000*62};}
+  function segmentKm(a,b){
+   const A=mapPoint(a.x,a.y),B=mapPoint(b.x,b.y),dLat=rad(B.lat-A.lat),dLon=rad(B.lon-A.lon);
+   const q=Math.sin(dLat/2)**2+Math.cos(rad(A.lat))*Math.cos(rad(B.lat))*Math.sin(dLon/2)**2;
+   return 6371*2*Math.asin(Math.sqrt(q));
+  }
   function showInfo(p){
-   const here=mapPoint(p.x,p.y);
-   const fromWarsaw=haversine(origin,here);
    let trailKm=0;
-   for(let i=1;i<trail.length;i++)trailKm+=haversine(mapPoint(trail[i-1].x,trail[i-1].y),mapPoint(trail[i].x,trail[i].y));
-   tip.innerHTML='<strong>'+fromWarsaw.toLocaleString('en-GB')+' km FROM WARSAW</strong><span>'+trailKm.toLocaleString('en-GB')+' km OF TRAIL</span>';
+   for(let i=1;i<trail.length;i++)trailKm+=segmentKm(trail[i-1],trail[i]);
+   tip.textContent=trailKm.toFixed(1)+' km';
    tip.hidden=false;
-   tip.style.left=Math.max(18,Math.min(p.rect.width-190,p.clientX-p.rect.left+16))+'px';
-   tip.style.top=Math.max(18,Math.min(p.rect.height-62,p.clientY-p.rect.top+16))+'px';
+   tip.style.left=Math.max(18,Math.min(p.rect.width-110,p.clientX-p.rect.left+16))+'px';
+   tip.style.top=Math.max(18,Math.min(p.rect.height-42,p.clientY-p.rect.top+16))+'px';
   }
   function addCapitals(){
    if(svg.querySelector('.tl-capitals'))return;
@@ -75,6 +78,7 @@
    if(Math.hypot(target.x-current.x,target.y-current.y)>.12)raf=requestAnimationFrame(draw);
   }
   function move(e){
+   if(e.target&&e.target.closest&&e.target.closest('#chat')){reset();return;}
    const events=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():[e];
    for(const event of events){target=toMap(event);if(!current)current={x:target.x,y:target.y};}
    active=true;if(!raf)raf=requestAnimationFrame(draw);
@@ -83,6 +87,13 @@
    active=false;target=null;current=null;trail=[{x:origin.x,y:origin.y}];tip.hidden=true;
    route.setAttribute('d','');glow.setAttribute('d','');
    if(raf)cancelAnimationFrame(raf);raf=0;
+  }
+  const chat=hero.querySelector('#chat');
+  if(chat){
+   chat.addEventListener('pointerenter',()=>{hero.classList.add('tl-chat-active');reset();},{passive:true});
+   chat.addEventListener('pointerleave',()=>hero.classList.remove('tl-chat-active'),{passive:true});
+   chat.addEventListener('focusin',()=>{hero.classList.add('tl-chat-active');reset();});
+   chat.addEventListener('focusout',e=>{if(!chat.contains(e.relatedTarget))hero.classList.remove('tl-chat-active');});
   }
   hero.addEventListener('pointermove',move,{passive:true});
   hero.addEventListener('pointerleave',reset,{passive:true});

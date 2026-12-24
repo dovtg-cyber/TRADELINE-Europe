@@ -93,8 +93,55 @@ function sp(id){const s=svc(id);if(!s)return svcs();
  const ord=fx(s)?`<div class="card"><b>${s.cur==='USD'?'$':'€'}${s.fx} per ${s.u}</b><br><span class="sm mu">Fixed price, excluding VAT.</span>${s.book?`<div class="row" style="margin-top:12px"><div style="flex:1;min-width:150px"><label>Preferred date</label><input id="bk_d" type="date"></div><div style="flex:1;min-width:120px"><label>Preferred time</label><input id="bk_t" type="time"></div><div style="flex:1;min-width:100px"><label>${s.qlabel}</label><input id="qty" type="number" min="1" value="1"></div></div><label>Note (optional)</label><input id="bk_n">`:`<div class="row" style="margin-top:12px">${s.qty?`<div style="flex:1;min-width:120px"><label>${s.qlabel||'Quantity'}</label><input id="qty" type="number" min="1" value="1"></div>`:''}<div style="flex:1;min-width:150px"><label>Needed by (optional)</label><input id="nb" type="date"></div></div>`}</div><button class="big" onclick="buyFixed('${s.id}')">${s.book?'Book and pay':'Order and pay'}</button>${s.id==='s5'?`<p class="sm mu" style="margin-top:12px">Need a specific document or a whole package? <a class="lk2" onclick="reqStart(['s5b'])">Send a request</a>.</p>`:''}`
  :`<div class="card"><b>Send a request</b><br><span class="sm mu">The price depends on the volume and your deadlines. We reply with a quote.</span></div><button class="big" onclick="reqStart(['${s.id}'])">Send a request</button>`;
  return `<p><a class="lk" onclick="go('services')">← All services</a></p><div class="mu sm">${SG[s.g]}</div><h1 style="margin-top:4px">${esc(s.t)}</h1><p>${esc(s.long)}</p><h2>What is included</h2>${s.incl.map(x=>`<p style="margin:0 0 6px">· ${esc(x)}</p>`).join('')}${ord}<p class="sm mu" style="margin-top:18px">Market reference: ${esc(s.bench)}</p>`}
-function heroArt(){const hub=P('Warsaw'),to=['Hamburg','Paris','Milan','Istanbul','Stockholm','Madrid','Vilnius','Athens'];
- return `<svg class="hart" viewBox="0 0 700 400" aria-hidden="true">${to.map(c=>{const b=P(c);return `<path d="M${hub[0]},${hub[1]} Q${(hub[0]+b[0])/2},${(hub[1]+b[1])/2-40} ${b[0]},${b[1]}" fill="none" stroke="var(--ac)" stroke-width="1.5" opacity=".5"/><circle cx="${b[0]}" cy="${b[1]}" r="4" fill="var(--ac)"/><text x="${b[0]+8}" y="${b[1]+4}" font-size="11" fill="var(--mu)">${c}</text>`}).join('')}<circle cx="${hub[0]}" cy="${hub[1]}" r="7" fill="var(--fg)"/><text x="${hub[0]+11}" y="${hub[1]+4}" font-size="13" font-weight="600" fill="var(--fg)">Warsaw</text></svg>`}
+function heroArt(){return `<svg class="hart tl-live-map" id="tl-hero-routes" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <defs>
+  <linearGradient id="tl-map-fade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#081522" stop-opacity=".92"/><stop offset=".42" stop-color="#081522" stop-opacity=".44"/><stop offset="1" stop-color="#081522" stop-opacity=".08"/></linearGradient>
+  <radialGradient id="tl-map-light"><stop stop-color="#c5a36b" stop-opacity=".16"/><stop offset="1" stop-color="#c5a36b" stop-opacity="0"/></radialGradient>
+  <filter id="tl-soft-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+  <pattern id="tl-map-dots" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#b9c9d6" opacity=".16"/></pattern>
+ </defs>
+ <rect width="1000" height="560" fill="url(#tl-map-dots)" opacity=".34"/>
+ <ellipse cx="720" cy="280" rx="360" ry="300" fill="url(#tl-map-light)"/>
+ <g fill="none" stroke="#91a8ba" stroke-width="1" opacity=".09">
+  <path d="M470 48 C560 20 650 45 716 88 S875 145 944 110 M420 105 C520 75 610 100 668 146 S824 215 950 180 M380 168 C485 135 565 160 635 205 S795 276 930 245 M360 235 C450 208 535 228 595 270 S760 344 900 315 M370 310 C470 280 540 310 600 350 S740 415 860 400 M430 390 C520 365 590 385 650 430 S760 475 830 465"/>
+  <path d="M560 0 C525 90 540 160 585 230 S645 370 600 560 M700 0 C665 95 690 175 735 245 S785 395 745 560 M840 0 C800 105 830 190 870 255 S900 405 875 560"/>
+ </g>
+ <g fill="none" stroke="#c5a36b" stroke-width="1.25" opacity=".3">
+  <path d="M690 270 Q650 190 620 205"/><path d="M690 270 Q570 280 520 340"/><path d="M690 270 Q730 325 700 390"/><path d="M690 270 Q810 180 840 130"/><path d="M690 270 Q840 300 900 350"/><path d="M690 270 Q585 420 600 470"/><path d="M690 270 Q770 90 750 72"/>
+ </g>
+ <g fill="none" stroke="#c5a36b" stroke-width="1" stroke-dasharray="2 8" opacity=".17">
+  <path d="M620 205 Q520 155 450 175"/><path d="M520 340 Q420 300 350 370"/><path d="M700 390 Q760 440 780 495"/><path d="M840 130 Q920 100 955 145"/>
+ </g>
+ <g class="tl-map-cities" fill="#d8c49b" font-family="Inter,Arial,sans-serif" font-size="10" letter-spacing="1.1">
+  <circle cx="620" cy="205" r="2.8"/><text x="632" y="201">BERLIN</text>
+  <circle cx="520" cy="340" r="2.8"/><text x="532" y="336">PARIS</text>
+  <circle cx="700" cy="390" r="2.8"/><text x="712" y="386">VIENNA</text>
+  <circle cx="840" cy="130" r="2.8"/><text x="852" y="126">VILNIUS</text>
+  <circle cx="900" cy="350" r="2.8"/><text x="912" y="346">PRAGUE</text>
+  <circle cx="600" cy="470" r="2.8"/><text x="612" y="466">MILAN</text>
+  <circle cx="750" cy="72" r="2.8"/><text x="762" y="68">STOCKHOLM</text>
+  <circle cx="450" cy="175" r="2.8"/><text x="462" y="171">AMSTERDAM</text>
+  <circle cx="350" cy="370" r="2.8"/><text x="362" y="366">MADRID</text>
+  <circle cx="780" cy="495" r="2.8"/><text x="792" y="491">ROME</text>
+  <circle cx="955" cy="145" r="2.8"/><text x="943" y="132" text-anchor="end">RIGA</text>
+ </g>
+ <g>
+  <circle cx="690" cy="270" r="34" fill="#c5a36b" opacity=".06" filter="url(#tl-soft-glow)"/>
+  <circle cx="690" cy="270" r="16" fill="none" stroke="#d7bb83" stroke-width=".8" opacity=".45"/>
+  <circle cx="690" cy="270" r="5" fill="#f1dfba"/>
+  <circle cx="690" cy="270" r="2" fill="#fff8e9"/>
+  <text x="706" y="263" fill="#f1dfba" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="600" letter-spacing="2">WARSAW</text>
+  <text x="706" y="278" fill="#9eafbd" font-family="Inter,Arial,sans-serif" font-size="8" letter-spacing="2">NETWORK ORIGIN</text>
+ </g>
+ <path id="tl-active-route" d="M690 270 Q650 190 620 205" fill="none" stroke="#f0d7a4" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 7" opacity=".95"/>
+ <path id="tl-active-glow" d="M690 270 Q650 190 620 205" fill="none" stroke="#d5b478" stroke-width="8" opacity=".18" filter="url(#tl-soft-glow)"/>
+ <circle id="tl-destination-dot" cx="620" cy="205" r="4" fill="#fff0cb"/>
+ <g id="tl-route-caption" transform="translate(40 480)">
+  <text id="tl-live-city" fill="#f1dfba" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" letter-spacing="2">BERLIN · GERMANY</text>
+  <text id="tl-live-hint" y="19" fill="#91a3b3" font-family="Inter,Arial,sans-serif" font-size="9" letter-spacing="2">EXPLORE THE EUROPEAN NETWORK</text>
+ </g>
+ <rect width="1000" height="560" fill="url(#tl-map-fade)" pointer-events="none"/>
+ </svg>`;}
 function home(){const ps=S.posts.filter(p=>p.pub).slice(0,3),adm=me&&me.role==='admin';
  const cta=me?`<button onclick="go('app')">Open ${adm?'admin':'workspace'}</button><button class="g" onclick="go('services')">Explore services</button>`:`<button onclick="mode='up';go('login')">Create account</button><button class="g" onclick="go('services')">Explore services</button>`;
  const W=[['Trade administration','Document control, operational coordination and reporting, run as your own operations department.'],['Documentation','Standard and custom trade documents, prepared, checked and delivered to your account.'],['Logistics','Routes, carriers, dispatch and coordination, with every shipment on your personal map.'],['Data and advice','Databases of suppliers, warehouses and carriers, and personal consultations.']];

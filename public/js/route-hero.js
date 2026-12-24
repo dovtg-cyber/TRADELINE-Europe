@@ -31,6 +31,7 @@
   const route=svg.querySelector('#tl-active-route'),glow=svg.querySelector('#tl-active-glow');
   if(!route||!glow)return;
   hero.dataset.tlRoutesBound='1';
+  addCapitals();
   const tip=document.createElement('div');tip.className='tl-route-tooltip';tip.setAttribute('aria-live','polite');tip.hidden=true;hero.appendChild(tip);
   let trail=[{x:origin.x,y:origin.y}],target=null,current=null,raf=0,active=false,lastSample=0;
   function toMap(e){
@@ -38,22 +39,36 @@
    const ox=(r.width-1000*scale)/2,oy=(r.height-560*scale)/2;
    return {x:Math.max(0,Math.min(1000,(e.clientX-r.left-ox)/scale)),y:Math.max(0,Math.min(560,(e.clientY-r.top-oy)/scale)),clientX:e.clientX,clientY:e.clientY,rect:r};
   }
+  function mapPoint(x,y){return {lat:72-y/560*42,lon:-20+x/1000*62};}
   function showInfo(p){
-   const nearest=regions.reduce((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(a.x-p.x,a.y-p.y)?b:a,regions[0]);
-   const lat=72-p.y/560*42,lon=-20+p.x/1000*62;
-   tip.innerHTML='<strong>'+nearest.country+'</strong><span>'+haversine(origin,{lat,lon}).toLocaleString('en-GB')+' km from Warsaw</span>';
+   const here=mapPoint(p.x,p.y);
+   const fromWarsaw=haversine(origin,here);
+   let trailKm=0;
+   for(let i=1;i<trail.length;i++)trailKm+=haversine(mapPoint(trail[i-1].x,trail[i-1].y),mapPoint(trail[i].x,trail[i].y));
+   tip.innerHTML='<strong>'+fromWarsaw.toLocaleString('en-GB')+' km FROM WARSAW</strong><span>'+trailKm.toLocaleString('en-GB')+' km OF TRAIL</span>';
    tip.hidden=false;
-   tip.style.left=Math.max(18,Math.min(p.rect.width-220,p.clientX-p.rect.left+18))+'px';
-   tip.style.top=Math.max(18,Math.min(p.rect.height-72,p.clientY-p.rect.top+18))+'px';
+   tip.style.left=Math.max(18,Math.min(p.rect.width-190,p.clientX-p.rect.left+16))+'px';
+   tip.style.top=Math.max(18,Math.min(p.rect.height-62,p.clientY-p.rect.top+16))+'px';
+  }
+  function addCapitals(){
+   if(svg.querySelector('.tl-capitals'))return;
+   const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
+   g.setAttribute('class','tl-capitals');
+   const cities=[['BERLIN',625,218],['PRAGUE',700,306],['VIENNA',715,350],['PARIS',515,300],['AMSTERDAM',555,230]];
+   cities.forEach(([name,x,y])=>{
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r','2.7');dot.setAttribute('class','tl-capital-dot');g.appendChild(dot);
+    const label=document.createElementNS(ns,'text');label.setAttribute('x',x+7);label.setAttribute('y',y-6);label.setAttribute('class','tl-capital-label');label.textContent=name;g.appendChild(label);
+   });
+   svg.insertBefore(g,route);
   }
   function draw(){
    raf=0;if(!active||!target||!current)return;
    // A little inertia makes the line glide after the pointer instead of snapping.
-   current.x+=(target.x-current.x)*.115;
-   current.y+=(target.y-current.y)*.115;
-   if(Math.hypot(current.x-(trail[trail.length-1]?.x??origin.x),current.y-(trail[trail.length-1]?.y??origin.y))>.72){
+   current.x+=(target.x-current.x)*.052;
+   current.y+=(target.y-current.y)*.052;
+   if(Math.hypot(current.x-(trail[trail.length-1]?.x??origin.x),current.y-(trail[trail.length-1]?.y??origin.y))>1.05){
     trail.push({x:current.x,y:current.y});
-    if(trail.length>260)trail.splice(1,trail.length-260);
+    if(trail.length>220)trail.splice(1,trail.length-220);
     const d=smoothPath(trail);route.setAttribute('d',d);glow.setAttribute('d',d);
    }
    showInfo({...current,clientX:target.clientX,clientY:target.clientY,rect:target.rect});

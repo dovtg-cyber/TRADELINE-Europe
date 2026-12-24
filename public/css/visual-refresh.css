@@ -148,4 +148,24 @@ body{background:#071321;color:#edf2f6}
 .hero .tl-route-tooltip[hidden]{display:none}
 .hero .tl-route-tooltip strong{display:block;font-size:12px;font-weight:650;letter-spacing:.08em}
 .hero .tl-route-tooltip span{display:block;margin-top:3px;color:#b8c2cc;font-size:10px;letter-spacing:.035em}
-@media(prefers-reduced-motion:reduce){#tl-hero-routes #tl-active-route{animation:none}}
+@media(prefers-reduced-motion:reduce){#tl-hero-routes #tl-active-route{animation:none}}\n
+/* No pins, dots, city labels or preset route examples: just the moving gold trail. */
+#tl-hero-routes circle,#tl-hero-routes .tl-map-cities,#tl-route-caption,
+#tl-hero-routes>g:nth-of-type(2),#tl-hero-routes>g:nth-of-type(3){display:none!important}
+#tl-hero-routes>rect:first-of-type{opacity:.035!important}
+#tl-hero-routes>ellipse{opacity:.2!important}
+#tl-hero-routes #tl-active-route{
+ stroke:#d8b66f!important;stroke-width:2.4!important;stroke-dasharray:none!important;
+ filter:drop-shadow(0 0 5px rgba(216,182,111,.45));animation:none!important;
+}
+#tl-hero-routes #tl-active-glow{stroke:#d8b66f!important;stroke-width:9!important;opacity:.17!important;filter:blur(4px)}
+#tl-hero-routes #tl-destination-dot{display:none!important}
+.hero .tl-route-tooltip{
+ position:absolute;z-index:5;min-width:170px;max-width:210px;padding:10px 13px;
+ border:1px solid rgba(216,182,111,.34);border-radius:8px;
+ background:rgba(7,19,32,.88);backdrop-filter:blur(10px);
+ box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:none;color:#d8b66f;line-height:1.35;
+}
+.hero .tl-route-tooltip[hidden]{display:none}
+.hero .tl-route-tooltip strong{display:block;color:#dfbd78;font-size:12px;font-weight:650;letter-spacing:.08em}
+.hero .tl-route-tooltip span{display:block;margin-top:3px;color:#d8b66f;font-size:11px;letter-spacing:.035em}

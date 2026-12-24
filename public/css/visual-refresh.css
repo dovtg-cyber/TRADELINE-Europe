@@ -223,3 +223,14 @@ body{background:#071321;color:#edf2f6}
  color:rgba(216,182,111,.78)!important;font-size:10px!important;
  letter-spacing:.04em!important;line-height:1.2!important;
 }
+
+
+/* Barely-there international direction lines — decorative only, no labels or distance data. */
+#tl-hero-routes .tl-country-rays{display:block!important;opacity:.34;pointer-events:none}
+#tl-hero-routes .tl-country-ray{
+ fill:none;stroke:rgba(216,182,111,.34);stroke-width:.8;
+ stroke-linecap:round;stroke-linejoin:round;opacity:.42;
+}
+@media(max-width:850px){
+ #tl-hero-routes .tl-country-rays{opacity:.25}
+}

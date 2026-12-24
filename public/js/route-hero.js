@@ -1,4 +1,4 @@
-/* Freeform cursor-led route: no waypoint markers or preset city snapping. */
+/* Cursor-traced route: the gold line follows the real pointer path from Warsaw. */
 (() => {
  'use strict';
  const regions=[
@@ -18,18 +18,15 @@
  const origin={x:690,y:270,lat:52.2297,lon:21.0122};
  const rad=n=>n*Math.PI/180;
  const haversine=(a,b)=>{const R=6371,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon),q=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(q)))};
- function seeded(x,y){let s=(Math.floor(x)*73856093^Math.floor(y)*19349663)>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
- function freeformPath(end){
-  const rand=seeded(end.x,end.y),dx=end.x-origin.x,dy=end.y-origin.y,len=Math.hypot(dx,dy)||1;
-  const px=-dy/len,py=dx/len,segments=7;let d=`M${origin.x} ${origin.y}`;
-  for(let i=1;i<=segments;i++){
-   const t=i/segments,prev=(i-1)/segments,mid=(prev+t)/2;
-   const amp=(i===segments?0:Math.min(58,len*.16)*(0.35+rand()*.95));
-   const along=origin.x+dx*mid,across=origin.y+dy*mid,wiggle=(rand()-.5)*2*amp;
-   const cx=along+px*wiggle,cy=across+py*wiggle;
-   const ex=origin.x+dx*t,ey=origin.y+dy*t;
-   d+=` Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+ function pathFromTrail(points){
+  if(points.length<2)return `M${origin.x} ${origin.y}`;
+  let d=`M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for(let i=1;i<points.length-1;i++){
+   const midX=(points[i].x+points[i+1].x)/2,midY=(points[i].y+points[i+1].y)/2;
+   d+=` Q${points[i].x.toFixed(1)} ${points[i].y.toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`;
   }
+  const last=points[points.length-1];
+  if(points.length>1){const prev=points[points.length-2];d+=` Q${prev.x.toFixed(1)} ${prev.y.toFixed(1)} ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;}
   return d;
  }
  function bind(){
@@ -39,29 +36,32 @@
   if(!route||!glow)return;
   hero.dataset.tlRoutesBound='1';
   const tip=document.createElement('div');tip.className='tl-route-tooltip';tip.setAttribute('aria-live','polite');tip.hidden=true;hero.appendChild(tip);
-  let lastX=-1,lastY=-1,frame=0,pending=null;
-  function move(e){
+  let trail=[{x:origin.x,y:origin.y}],lastX=origin.x,lastY=origin.y;
+  function paint(e){
    const r=hero.getBoundingClientRect(),scale=Math.max(r.width/1000,r.height/560);
    const ox=(r.width-1000*scale)/2,oy=(r.height-560*scale)/2;
    const x=Math.max(0,Math.min(1000,(e.clientX-r.left-ox)/scale));
    const y=Math.max(0,Math.min(560,(e.clientY-r.top-oy)/scale));
-   if(Math.hypot(x-lastX,y-lastY)>2){
-    lastX=x;lastY=y;
-    const d=freeformPath({x,y});route.setAttribute('d',d);glow.setAttribute('d',d);
+   if(Math.hypot(x-lastX,y-lastY)>1.2){
+    trail.push({x,y});lastX=x;lastY=y;
+    const d=pathFromTrail(trail);route.setAttribute('d',d);glow.setAttribute('d',d);
    }
    const nearest=regions.reduce((a,b)=>Math.hypot(b.x-x,b.y-y)<Math.hypot(a.x-x,a.y-y)?b:a,regions[0]);
    const lat=72-y/560*42,lon=-20+x/1000*62;
-   const km=haversine(origin,{lat,lon});
-   tip.innerHTML='<strong>'+nearest.country+'</strong><span>'+km.toLocaleString('en-GB')+' km from Warsaw</span>';
+   tip.innerHTML='<strong>'+nearest.country+'</strong><span>'+haversine(origin,{lat,lon}).toLocaleString('en-GB')+' km from Warsaw</span>';
    tip.hidden=false;
-   const left=Math.max(18,Math.min(r.width-220,e.clientX-r.left+18));
-   const top=Math.max(18,Math.min(r.height-72,e.clientY-r.top+18));
-   tip.style.left=left+'px';tip.style.top=top+'px';
+   tip.style.left=Math.max(18,Math.min(r.width-220,e.clientX-r.left+18))+'px';
+   tip.style.top=Math.max(18,Math.min(r.height-72,e.clientY-r.top+18))+'px';
+  }
+  function move(e){
+   const events=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():[e];
+   events.forEach(paint);
   }
   hero.addEventListener('pointermove',move,{passive:true});
-  hero.addEventListener('pointerleave',()=>{tip.hidden=true;lastX=-1;lastY=-1;},{passive:true});
+  hero.addEventListener('pointerleave',()=>{tip.hidden=true;trail=[{x:origin.x,y:origin.y}];lastX=origin.x;lastY=origin.y;route.setAttribute('d','');glow.setAttribute('d','');},{passive:true});
   if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches){
-   hero.addEventListener('touchstart',e=>{const t=e.touches&&e.touches[0];if(t)move(t)},{passive:true});
+   hero.addEventListener('touchstart',e=>{const t=e.touches&&e.touches[0];if(t)paint(t)},{passive:true});
+   hero.addEventListener('touchmove',e=>{const t=e.touches&&e.touches[0];if(t)paint(t)},{passive:true});
    hero.addEventListener('touchend',()=>{tip.hidden=true;},{passive:true});
   }
  }

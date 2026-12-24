@@ -32,6 +32,7 @@
   if(!route||!glow)return;
   hero.dataset.tlRoutesBound='1';
   addCapitals();
+  addCountryRays();
   const tip=document.createElement('div');tip.className='tl-route-tooltip';tip.setAttribute('aria-live','polite');tip.hidden=true;hero.appendChild(tip);
   let trail=[{x:origin.x,y:origin.y}],target=null,current=null,raf=0,active=false,lastSample=0;
   function toMap(e){
@@ -52,6 +53,33 @@
    tip.hidden=false;
    tip.style.left=Math.max(18,Math.min(p.rect.width-110,p.clientX-p.rect.left+16))+'px';
    tip.style.top=Math.max(18,Math.min(p.rect.height-42,p.clientY-p.rect.top+16))+'px';
+  }
+  function addCountryRays(){
+   if(svg.querySelector('.tl-country-rays'))return;
+   const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
+   g.setAttribute('class','tl-country-rays');
+   // Quiet, abstract international directions radiating from Warsaw.
+   const rays=[
+    'M 690 270 C 650 220 610 155 565 82',
+    'M 690 270 C 625 250 535 220 430 170',
+    'M 690 270 C 610 285 510 310 390 350',
+    'M 690 270 C 640 330 585 405 520 500',
+    'M 690 270 C 700 205 710 125 735 38',
+    'M 690 270 C 755 220 830 165 930 105',
+    'M 690 270 C 770 270 875 270 990 265',
+    'M 690 270 C 755 320 845 375 955 445',
+    'M 690 270 C 700 355 720 445 760 545',
+    'M 690 270 C 620 195 555 125 475 48',
+    'M 690 270 C 570 255 450 250 315 245',
+    'M 690 270 C 640 365 590 450 555 555'
+   ];
+   rays.forEach(d=>{
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d',d);
+    path.setAttribute('class','tl-country-ray');
+    g.appendChild(path);
+   });
+   svg.insertBefore(g,route);
   }
   function addCapitals(){
    if(svg.querySelector('.tl-capitals'))return;

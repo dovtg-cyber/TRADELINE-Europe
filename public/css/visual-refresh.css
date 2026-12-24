@@ -234,3 +234,20 @@ body{background:#071321;color:#edf2f6}
 @media(max-width:850px){
  #tl-hero-routes .tl-country-rays{opacity:.25}
 }
+
+
+/* Minimal hero map: keep only quiet static international paths. */
+#tl-hero-routes #tl-active-route,
+#tl-hero-routes #tl-active-glow,
+#tl-hero-routes .tl-capitals,
+#tl-hero-routes .tl-map-cities,
+#tl-hero-routes circle,
+#tl-hero-routes text,
+.hero .tl-route-tooltip{display:none!important}
+#tl-hero-routes .tl-country-rays{display:block!important;opacity:.62!important;pointer-events:none}
+#tl-hero-routes .tl-country-ray{
+ display:block!important;fill:none!important;
+ stroke:rgba(216,182,111,.42)!important;stroke-width:1!important;
+ stroke-linecap:round!important;stroke-linejoin:round!important;
+ opacity:.7!important;filter:none!important;
+}

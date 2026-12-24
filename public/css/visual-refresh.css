@@ -126,3 +126,26 @@ body{background:#071321;color:#edf2f6}
  .hero:before{background:linear-gradient(90deg,rgba(7,19,32,.94),rgba(7,19,32,.56)),linear-gradient(180deg,transparent,#081522)}
  .hero .chat{margin-top:24px}
 }
+
+/* Clean interactive map: no preset route examples, city-name clutter or fixed captions. */
+#tl-hero-routes>g:nth-of-type(2),
+#tl-hero-routes>g:nth-of-type(3),
+#tl-hero-routes>.tl-map-cities,
+#tl-route-caption{display:none!important}
+#tl-hero-routes>rect:first-of-type{opacity:.08!important}
+#tl-hero-routes>ellipse{opacity:.35!important}
+#tl-hero-routes>g:nth-of-type(5) text:last-child{display:none!important}
+#tl-hero-routes #tl-active-route{stroke-width:2.8;stroke-dasharray:8 8;animation:tl-dash 1.15s linear infinite}
+#tl-hero-routes #tl-active-glow{opacity:.34;filter:drop-shadow(0 0 7px rgba(220,190,130,.4))}
+#tl-hero-routes #tl-destination-dot{r:5;filter:drop-shadow(0 0 8px rgba(245,220,170,.85))}
+.hero .tl-route-tooltip{
+ position:absolute;z-index:5;min-width:190px;max-width:220px;padding:11px 14px;
+ border:1px solid rgba(220,195,145,.32);border-radius:9px;
+ background:rgba(7,19,32,.88);backdrop-filter:blur(12px);
+ box-shadow:0 10px 28px rgba(0,0,0,.2);pointer-events:none;
+ color:#f1eee8;line-height:1.35;transition:opacity .12s ease;
+}
+.hero .tl-route-tooltip[hidden]{display:none}
+.hero .tl-route-tooltip strong{display:block;font-size:12px;font-weight:650;letter-spacing:.08em}
+.hero .tl-route-tooltip span{display:block;margin-top:3px;color:#b8c2cc;font-size:10px;letter-spacing:.035em}
+@media(prefers-reduced-motion:reduce){#tl-hero-routes #tl-active-route{animation:none}}

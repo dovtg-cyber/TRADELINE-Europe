@@ -251,3 +251,8 @@ body{background:#071321;color:#edf2f6}
  stroke-linecap:round!important;stroke-linejoin:round!important;
  opacity:.7!important;filter:none!important;
 }
+
+
+/* Remove the route/map experiment completely from the hero. */
+#tl-hero-routes,
+.hero .tl-route-tooltip{display:none!important}

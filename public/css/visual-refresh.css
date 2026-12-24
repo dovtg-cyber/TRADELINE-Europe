@@ -1,0 +1,86 @@
+/* TRADELINE EUROPE — premium logistics interface refresh */
+:root{
+ --bg:#081321;--fg:#edf3f8;--mu:#9aaabd;--ln:rgba(166,190,211,.16);--card:#101f31;
+ --ok:#69c6a0;--wa:#e4bd76;--bad:#e58b86;--ac:#d6b36c;
+ color-scheme:dark;
+}
+:root[data-theme="light"]{--bg:#f4f6f8;--fg:#152437;--mu:#66778a;--ln:#dbe2e9;--card:#fff;--ok:#23845d;--wa:#a8752b;--bad:#b74e4e;--ac:#a77b32;color-scheme:light}
+body{background:radial-gradient(ellipse at 82% 0%,rgba(39,77,112,.18),transparent 38%),var(--bg);color:var(--fg);font-family:Inter,"SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.005em}
+.w{max-width:1220px;padding:0 28px 72px}
+nav{min-height:76px;padding:18px 0;border-bottom:1px solid var(--ln);gap:24px}
+nav b{font-size:13px;letter-spacing:.18em;font-weight:750;color:var(--fg)}
+nav a,.lk{font-size:13px;color:var(--mu);transition:color .2s}
+nav a:hover,.lk:hover{color:var(--ac)}
+h1{font-size:clamp(34px,5vw,58px);line-height:1.04;letter-spacing:-.045em;font-weight:650}
+h2{font-size:20px;letter-spacing:-.02em}
+.hero{padding:72px 0 34px;min-height:580px;isolation:isolate}
+.hero .eb,.eb{color:var(--ac);letter-spacing:.19em;font-size:10px}
+.hero h1{max-width:590px;margin:18px 0 18px;font-size:clamp(38px,5.6vw,66px);line-height:1.02;letter-spacing:-.055em}
+.hero>p{max-width:510px;font-size:16px;line-height:1.7;color:var(--mu)}
+.hero .hart{position:absolute;z-index:-1;right:-20px;top:14px;width:min(62%,760px);height:420px;opacity:1;pointer-events:auto;overflow:visible}
+.hero .chat{position:relative;max-width:620px;margin-top:30px;background:rgba(12,27,43,.9);border:1px solid rgba(181,199,215,.18);border-radius:16px;backdrop-filter:blur(16px);box-shadow:0 18px 55px rgba(0,0,0,.18)}
+.hero .chat textarea{background:rgba(4,14,25,.75);border-color:var(--ln)}
+button{border-radius:9px;font-weight:600;letter-spacing:.01em;transition:transform .18s,border-color .18s,background .18s}
+button:not(:disabled):hover{transform:translateY(-1px)}
+button:not(.g):not(.r){background:linear-gradient(135deg,#d9bd80,#b68b49);color:#101b28}
+button.g{background:rgba(255,255,255,.035);color:var(--fg);border:1px solid var(--ln)}
+button.g:hover{border-color:var(--ac);background:rgba(214,179,108,.08)}
+input,textarea,select{background:rgba(5,16,28,.72);color:var(--fg);border:1px solid var(--ln);border-radius:9px}
+input:focus,textarea:focus,select:focus{outline:2px solid rgba(214,179,108,.22);border-color:var(--ac)}
+.card,.sv,.st,.chat,.band{background:linear-gradient(145deg,rgba(18,36,55,.94),rgba(11,25,40,.94));border:1px solid var(--ln);border-radius:15px;box-shadow:0 12px 34px rgba(0,0,0,.12)}
+.sv{padding:22px;transition:transform .2s,border-color .2s,background .2s}
+.sv:hover{transform:translateY(-3px);border-color:rgba(214,179,108,.55);background:linear-gradient(145deg,#172d44,#102238)}
+.sv b{font-size:16px}
+.cols{gap:16px;margin:24px 0}
+.cols>div{border:1px solid var(--ln);border-radius:14px;padding:20px;background:rgba(15,31,48,.65)}
+.cols b{font-size:16px}
+.stmt{font-size:clamp(26px,4vw,44px);line-height:1.12;letter-spacing:-.04em}
+.sec{margin:64px 0 10px;font-size:28px}
+.it{padding:18px 4px;border-bottom-color:var(--ln)}
+.it:hover b{color:var(--ac)}
+.tabs button.on{background:var(--ac);color:#101b28;border-color:var(--ac)}
+.tabs button{border-color:var(--ln);color:var(--mu)}
+.sc{border-color:var(--ln);border-radius:12px}
+th{background:#12263a;color:#aab9c8}td{border-bottom-color:var(--ln)}
+.empty{background:rgba(17,34,52,.7);border:1px dashed var(--ln);border-radius:14px}
+.tag{border-color:var(--ln)}
+footer{border-color:var(--ln);color:var(--mu)}
+footer b{letter-spacing:.16em;color:var(--fg)}
+.bd{background:var(--ac);color:#111b26}
+.tl-avatar{background:#d6b36c;color:#142235}
+.tl-settings-head{padding:20px;border:1px solid var(--ln);border-radius:16px;background:var(--card)}
+#toast{background:#e2c58d;color:#142235;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+/* interactive route canvas — intentionally limited to the hero map window */
+.tl-live-map{display:block;cursor:crosshair;touch-action:pan-y;filter:drop-shadow(0 18px 30px rgba(0,0,0,.16))}
+.tl-live-map .tl-map-backdrop{fill:rgba(15,34,53,.28);stroke:rgba(181,199,215,.16);stroke-width:1}
+.tl-live-map .tl-gridline{stroke:rgba(152,178,201,.09);stroke-width:1;stroke-dasharray:2 8}
+.tl-live-map .tl-route-base{fill:none;stroke:rgba(214,179,108,.32);stroke-width:1.35;stroke-dasharray:4 7}
+.tl-live-map .tl-route-glow{fill:none;stroke:rgba(214,179,108,.12);stroke-width:8;filter:blur(5px)}
+.tl-live-map .tl-hub-halo{fill:rgba(214,179,108,.12);stroke:rgba(214,179,108,.28);stroke-width:1}
+.tl-live-map .tl-city-dot{fill:#d6b36c;stroke:#0b1b2b;stroke-width:2}
+.tl-live-map .tl-city-label{fill:#b8c5d2;font-size:10px;letter-spacing:.04em}
+.tl-live-map .tl-active-route{fill:none;stroke:#e5c889;stroke-width:2.2;stroke-linecap:round;filter:drop-shadow(0 0 5px rgba(229,200,137,.55));stroke-dasharray:7 5;animation:tl-route-flow 1.4s linear infinite}
+.tl-live-map .tl-live-label{fill:#f4e3bf;font-size:12px;font-weight:650;letter-spacing:.04em}
+.tl-live-map .tl-live-sub{fill:#9eb0c2;font-size:9px;letter-spacing:.13em}
+.tl-live-map .tl-hub-dot{fill:#f0d69f;stroke:#fff1cf;stroke-width:2}
+.tl-live-map .tl-map-pulse{fill:none;stroke:#d6b36c;stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:tl-pulse 2.8s ease-out infinite}
+.tl-live-map .tl-moving-dot{fill:#f5e1b4;filter:drop-shadow(0 0 4px rgba(245,225,180,.7))}
+@keyframes tl-route-flow{to{stroke-dashoffset:-24}}
+@keyframes tl-pulse{0%{transform:scale(.6);opacity:.8}100%{transform:scale(2.4);opacity:0}}
+@media(max-width:850px){
+ .w{padding-left:18px;padding-right:18px}
+ .hero{padding-top:52px;min-height:620px}
+ .hero .hart{right:-70px;top:0;width:88%;height:330px;opacity:.5}
+ .hero h1{max-width:560px;font-size:clamp(36px,9vw,54px)}
+ .hero .chat{margin-top:24px}
+ nav{gap:14px}
+}
+@media(max-width:560px){
+ .hero{min-height:640px;padding-top:40px}
+ .hero .hart{right:-90px;top:8px;width:110%;height:280px;opacity:.32}
+ .hero .chat{margin-top:22px}
+ nav{gap:10px}
+ nav a{font-size:12px}
+ .sec{font-size:24px;margin-top:48px}
+}
+@media(prefers-reduced-motion:reduce){.tl-live-map *{animation:none!important;transition:none!important}}

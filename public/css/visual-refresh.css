@@ -176,3 +176,16 @@ body{background:#071321;color:#edf2f6}
 #tl-hero-routes>g:nth-of-type(6){display:none!important}
 #tl-hero-routes #tl-active-route{stroke-dasharray:none!important;animation:none!important}
 #tl-hero-routes #tl-active-glow{animation:none!important}
+
+
+/* Refined premium trail: softer weight and restrained champagne-gold bloom. */
+#tl-hero-routes #tl-active-route{
+ stroke:#d8b66f!important;stroke-width:2!important;stroke-linecap:round!important;
+ stroke-linejoin:round!important;stroke-dasharray:none!important;
+ filter:drop-shadow(0 0 3px rgba(216,182,111,.34))!important;animation:none!important;
+}
+#tl-hero-routes #tl-active-glow{
+ stroke:#d8b66f!important;stroke-width:8!important;stroke-linecap:round!important;
+ stroke-linejoin:round!important;opacity:.11!important;filter:blur(5px)!important;animation:none!important;
+}
+.hero .tl-route-tooltip strong,.hero .tl-route-tooltip span{color:#d8b66f!important}
